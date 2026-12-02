@@ -759,6 +759,7 @@ export default {
     ]
     $if[$or[$env[type]==all;$env[type]==reddit];
     $if[$get[typedebug];$chalkLog[Generating Reddit              | Cookies;cyan]]
+    $let[redditsession;$trimLines[$trim[$djsEval[process.env.REDDIT_SESSION]]]]
     $try[
         $httpAddHeader[Sec-Fetch-Dest;document]
         $httpAddHeader[Sec-Fetch-Mode;navigate]
@@ -785,9 +786,12 @@ export default {
         $logger[Warn;Solving challenge - Reddit]
         ;
         $let[kkasgcv;$callFunction[filterCookies;2;$get[kkasg];over18=true]]
+        $if[$get[redditsession]!=;
+        $let[kkasgcv;$callFunction[filterCookies;2;$get[kkasgcv];reddit_session=$get[redditsession]]]
+        ]
         $if[$get[kkasgcv]!=;$setCache[initclientmusic;authmusic_reddit;$get[kkasgcv]]]
         ]
-        $if[$and[$get[abortscrd]!=true;$get[kklasgoc]!=true;$env[successlog]==true];$logger[Info;$if[$get[kkasgcv]!=;$cropText[$get[kkasgcv];0;10;...];Failed to Retrieve] | Reddit / Cookies]]
+        $if[$and[$get[abortscrd]!=true;$get[kklasgoc]!=true;$env[successlog]==true];$logger[Info;$if[$get[kkasgcv]!=;$cropText[$get[kkasgcv];0;10;...];Failed to Retrieve] | Reddit / Cookies$if[$get[redditsession]!=; (with Session)]]]
     ;$logger[Info;Failed to Retrieve - Reddit]]
     $if[$and[$get[kkasgcv]==;$get[abortscrd]!=true];
     $setCache[pornamecachingretry;authretry_reddit;$sum[$default[$getCache[pornamecachingretry;authretry_reddit];0];1]]

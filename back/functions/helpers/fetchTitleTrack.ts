@@ -110,6 +110,14 @@ export default {
     $if[$or[$env[filtype;type]==reddit;$env[filtype;type]==redditshare;$env[filtype;type]==redgifs];
     $let[author;$env[a;results;author]]
     $let[title;$env[a;results;title]]
+    $if[$get[author]==undefined;$let[author;]]
+    $if[$get[title]==undefined;$let[title;]]
+    $if[$env[filtype;type]!=redgifs;
+    $let[author;$djsEval[require("entities").decodeHTML(ctx.getKeyword("author"))]]
+    $let[title;$djsEval[require("entities").decodeHTML(ctx.getKeyword("title"))]]
+    ]
+    $if[$get[title]==;$let[title;$env[a;results;postid]]]
+    $if[$get[title]==undefined;$let[title;]]
     ]
     $let[author;$trim[$if[$checkContains[$toLowercase[$toCamelCase[$get[title]]];$toLowercase[$toCamelCase[$get[author]]]]==false;$get[author]]]]
     $let[finaltitle;$get[author]$if[$and[$get[author]!=;$get[title]!=]; - ]$get[title]]

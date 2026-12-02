@@ -516,7 +516,13 @@ export default {
     $if[$or[$env[whattype;type]==reddit;$env[whattype;type]==redditshare];
     $if[$env[types]==vi;
     $jsonLoad[rimgs;$default[$env[test;results;images];{}]]
-    $arrayForEach[rimgs;rim;$arrayPush[imgurls;$env[rim]]]
+    $arrayForEach[rimgs;rim;
+    $let[rimdec;$env[rim]]
+    $if[$or[$get[rimdec]==;$get[rimdec]==undefined;$get[rimdec]==null]==false;
+    $let[rimdec;$djsEval[require("entities").decodeHTML(ctx.getKeyword("rimdec"))]]
+    $arrayPush[imgurls;$get[rimdec]]
+    ]
+    ]
     $if[$and[$arrayLength[imgurls]==0;$env[test;results;media]!=;$or[$checkContains[$env[test;results;media];i.redd.it/];$checkContains[$env[test;results;media];preview.redd.it/]]];$arrayPush[imgurls;$env[test;results;media]]]
     $arrayFilter[imgurls;im;$checkCondition[$env[im]!=];imgurls]
     $arraySlice[imgurls;imgurls;0;10]
@@ -525,8 +531,10 @@ export default {
     ;
     $if[$env[test;results]==null;$return[$let[finalurl;null]]]
     $if[$env[test;results;error]!=;$return[$let[finalurl;bot|$env[test;results;error]]]]
-    $let[finalurl;$env[test;results;media]]
+    $let[finalurl;$default[$env[test;results;media];$env[test;results;images;0]]]
+    $if[$checkContains[$get[finalurl];/gallery/];$let[finalurl;$env[test;results;images;0]]]
     $if[$or[$get[finalurl]==null;$get[finalurl]==;$get[finalurl]==undefined];$return[$let[finalurl;bot|Content is not available]]]
+    $let[finalurl;$djsEval[require("entities").decodeHTML(ctx.getKeyword("finalurl"))]]
     $if[$and[$checkContains[$get[finalurl];v.redd.it/];$checkContains[$get[finalurl];.mp4]==false];
     $let[redditvidid;$advancedTextSplit[$get[finalurl];v.redd.it/;1;/;0]]
     $httpAddHeader[User-Agent;$get[agent]]

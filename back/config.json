@@ -25,6 +25,7 @@
         "2 = HLS"
     ],
     "streamTypeYT": 1,
+    "preferFormat": "m4a",
     "skipOnCheckFormat": false,
     "useClientYT": "VISIONOS",
     "webClientYT": {

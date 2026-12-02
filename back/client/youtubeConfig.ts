@@ -1,7 +1,7 @@
 import config from "../config.json" with { type: "json" };
 import dotenv from "dotenv";
 import { getTable } from "@nationdex/edge/dist/core/utils.js";
-const { default_userAgent_desktop, streamTypeYT, useClientYT, cacheTrackYT, skipOnCheckFormat, webClientYT } = config;
+const { default_userAgent_desktop, streamTypeYT, useClientYT, cacheTrackYT, skipOnCheckFormat, webClientYT, preferFormat } = config;
 import ytClients from "./youtubeClients.ts";
 const targetClient = useClientYT?.toUpperCase();
 const useClient = ytClients?.[targetClient];
@@ -55,8 +55,8 @@ let ytauth;
 let ytcookies;
 let tempytcookies;
 const hostdomain = useClient.targetDomain;
-const sortTargetOpus = [774, 251, 250, 249];
-const sortTargetM4a = [141, 140, 139];
+const selectedPreferFormat = preferFormat === "m4a" ? "m4a" : "opus";
+const preferredItags = selectedPreferFormat === "m4a" ? [141, 140, 139] : [774, 251, 250, 249];
 var templist = [];
 
 function normalizeCookies(cookies) {
@@ -678,7 +678,7 @@ async function createYoutubeStreamFromPlayer(a: any, lstracks: string, trackInfo
 			const capAudioTracks = Array.isArray(capRenderer?.audioTracks) ? capRenderer.audioTracks : [];
 			const capDefaultIdx = capRenderer?.defaultAudioTrackIndex;
 			const originalAudioTrackId = (typeof capDefaultIdx === "number" && capAudioTracks[capDefaultIdx]?.audioTrackId) || null;
-			const audioCands = (a.streamingData?.adaptiveFormats || []).filter((c) => [...sortTargetOpus, ...sortTargetM4a].includes(c.itag) && getFormatUrl(c)).sort((x, y) => y.itag - x.itag);
+			const audioCands = (a.streamingData?.adaptiveFormats || []).filter((c) => preferredItags.includes(c.itag) && getFormatUrl(c)).sort((x, y) => preferredItags.indexOf(x.itag) - preferredItags.indexOf(y.itag));
 			frso = (originalAudioTrackId && audioCands.find((c) => c?.audioTrack?.id === originalAudioTrackId)) || audioCands[0] || null;
 			if (frso && !forceLegacy) {
 				const rawFormatUrl = getFormatUrl(frso);
@@ -810,7 +810,7 @@ async function createYoutubeStreamFromPlayer(a: any, lstracks: string, trackInfo
 	});
 
 	if (changeLength && streamingLength && parseInt(streamingLength) > 0 && !isHlsUrl(actualfinalurl)) {
-		const ext = sortTargetOpus.includes((frso && !forceLegacy ? frso : fsFmt)?.itag) ? "webm" : "m4a";
+		const ext = selectedPreferFormat === "opus" ? "webm" : "m4a";
 		return createChunkedStream(actualfinalurl, parseInt(streamingLength), videoId, ext);
 	}
 

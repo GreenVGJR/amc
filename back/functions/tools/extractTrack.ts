@@ -50,7 +50,7 @@ export default {
     ]
     $return
     ]
-    
+
     $if[$env[filterid;type]==youtube;
     $let[tryattempt;0]
     $localFunction[refreshyt;
@@ -426,6 +426,125 @@ export default {
     $let[redditauthor;$default[$env[redditoembed;author_name];$get[redditauthor]]]
     ]
 
+    $arrayLoad[redditimgs]
+    $let[redditmedia;]
+    $let[redditjsonok;false]
+
+    $c[Reddit JSON]
+    $let[tempCookiesRedditEnv;$djsEval[process.env.REDDIT_SESSION]]
+    $if[$or[$get[tempCookiesRedditEnv]==;$get[tempCookiesRedditEnv]==undefined]==false;
+    $let[redditrurl;$if[$endsWith[$get[redditurl];/];$get[redditurl].json;$get[redditurl]/.json]]
+    $httpAddHeader[User-Agent;$get[agent]]
+    $httpAddHeader[Accept;application/json]
+    $httpAddHeader[Accept-Language;en-US]
+    $httpAddHeader[Accept-Encoding;gzip, br]
+    $httpAddHeader[Referer;$get[redditurl]]
+    $if[$getCache[initclientmusic;authmusic_reddit]!=;$httpAddHeader[Cookie;$getCache[initclientmusic;authmusic_reddit]]]
+    $httpSetContentType[Text]
+    $let[redditrstatus;$httpRequest[$get[redditrurl];GET;redditrbody]]
+    $let[redditrbody;$default[$env[redditrbody];]]
+    $if[$and[$get[redditrstatus]==200;$isJSON[$get[redditrbody]]]==true;
+    $jsonLoad[redditjson;$get[redditrbody]]
+    $let[redditpostid;$env[redditjson;0;data;children;0;data;id]]
+    $if[$or[$get[redditpostid]==;$get[redditpostid]==undefined;$get[redditpostid]==null]==false;
+    $jsonLoad[redditpost;$env[redditjson;0;data;children;0;data]]
+    $let[redditjsonok;true]
+
+    $c[Reddit JSON fields]
+    $let[reddittitle;$default[$env[redditpost;title];$get[reddittitle]]]
+    $if[$get[reddittitle]==undefined;$let[reddittitle;]]
+    $let[reddittitle;$djsEval[require("entities").decodeHTML(ctx.getKeyword("reddittitle"))]]
+    $let[redditauthor;$default[$env[redditpost;author];$get[redditauthor]]]
+    $if[$get[redditauthor]==undefined;$let[redditauthor;]]
+    $let[redditauthor;$djsEval[require("entities").decodeHTML(ctx.getKeyword("redditauthor"))]]
+    $let[redditcontent;$default[$env[redditpost;selftext_html];$env[redditpost;selftext]]]
+    $if[$get[redditcontent]==undefined;$let[redditcontent;]]
+    $let[redditcontent;$djsEval[require("entities").decodeHTML(ctx.getKeyword("redditcontent"))]]
+    $let[redditposturl;$default[$env[redditpost;url_overridden_by_dest];$env[redditpost;url]]]
+    $if[$get[redditposturl]==undefined;$let[redditposturl;]]
+    $let[redditposturl;$djsEval[require("entities").decodeHTML(ctx.getKeyword("redditposturl"))]]
+    $let[redditcontent;$trim[$get[redditcontent] $get[redditposturl]]]
+    $let[redditparenturl;$env[redditpost;crosspost_parent_list;0;url]]
+    $if[$or[$get[redditparenturl]==;$get[redditparenturl]==undefined;$get[redditparenturl]==null]==false;
+    $let[redditparenturl;$djsEval[require("entities").decodeHTML(ctx.getKeyword("redditparenturl"))]]
+    $let[redditcontent;$trim[$get[redditcontent] $get[redditparenturl]]]
+    ]
+
+    $c[Reddit JSON gallery]
+    $jsonLoad[redditgalleryitems;$default[$env[redditpost;gallery_data;items];{}]]
+    $if[$arrayLength[redditgalleryitems]==0;
+    $jsonLoad[redditgalleryitems;$default[$env[redditpost;crosspost_parent_list;0;gallery_data;items];{}]]
+    ]
+    $jsonLoad[redditmm;$default[$env[redditpost;media_metadata];{}]]
+    $jsonLoad[redditmmentries;$jsonEntries[redditmm]]
+    $if[$arrayLength[redditmmentries]==0;
+    $jsonLoad[redditmm;$default[$env[redditpost;crosspost_parent_list;0;media_metadata];{}]]
+    $jsonLoad[redditmmentries;$jsonEntries[redditmm]]
+    ]
+    $arrayForEach[redditgalleryitems;rgitem;
+    $let[rgmid;$env[rgitem;media_id]]
+    $let[rgurl;$default[$env[redditmm;$get[rgmid];s;u];$env[redditmm;$get[rgmid];s;gif]]]
+    $if[$or[$get[rgurl]==;$get[rgurl]==undefined]==false;
+    $let[rgurl;$djsEval[require("entities").decodeHTML(ctx.getKeyword("rgurl"))]]
+    $arrayPush[redditimgs;$get[rgurl]]
+    ]
+    ]
+    $if[$and[$arrayLength[redditimgs]==0;$arrayLength[redditmmentries]>0]==true;
+    $arrayForEach[redditmmentries;rmentry;
+    $let[rmurl;$default[$env[rmentry;1;s;u];$env[rmentry;1;s;gif]]]
+    $if[$or[$get[rmurl]==;$get[rmurl]==undefined]==false;
+    $let[rmurl;$djsEval[require("entities").decodeHTML(ctx.getKeyword("rmurl"))]]
+    $arrayPush[redditimgs;$get[rmurl]]
+    ]
+    ]
+    ]
+
+    $c[Reddit JSON video]
+    $jsonLoad[redditrvideo;$default[$env[redditpost;secure_media;reddit_video];$default[$env[redditpost;media;reddit_video];$default[$env[redditpost;crosspost_parent_list;0;secure_media;reddit_video];$default[$env[redditpost;crosspost_parent_list;0;media;reddit_video];{}]]]]]
+    $let[redditvurl;$default[$env[redditrvideo;fallback_url];$default[$env[redditrvideo;hls_url];$env[redditrvideo;dash_url]]]]
+    $if[$or[$get[redditvurl]==;$get[redditvurl]==undefined;$get[redditvurl]==null]==false;
+    $let[redditvidid;$advancedTextSplit[$get[redditvurl];v.redd.it/;1;/;0]]
+    $if[$get[redditvidid]!=;$let[redditmedia;https://v.redd.it/$get[redditvidid]]]
+    ]
+
+    $c[Reddit JSON images]
+    $let[redditdirectimg;$default[$env[redditpost;url_overridden_by_dest];$env[redditpost;url]]]
+    $if[$get[redditdirectimg]==undefined;$let[redditdirectimg;]]
+    $let[redditdirecthost;$advancedTextSplit[$get[redditdirectimg];/;2]]
+    $if[$or[$get[redditdirecthost]==i.redd.it;$get[redditdirecthost]==preview.redd.it];
+    $let[redditdirectimg;$djsEval[require("entities").decodeHTML(ctx.getKeyword("redditdirectimg"))]]
+    $arrayPush[redditimgs;$get[redditdirectimg]]
+    ]
+    $if[$arrayLength[redditimgs]==0;
+    $jsonLoad[redditpreviews;$default[$env[redditpost;preview;images];{}]]
+    $arrayForEach[redditpreviews;rpimg;
+    $let[rpsrc;$env[rpimg;source;url]]
+    $if[$or[$get[rpsrc]==;$get[rpsrc]==undefined;$get[rpsrc]==null]==false;
+    $let[rpsrc;$djsEval[require("entities").decodeHTML(ctx.getKeyword("rpsrc"))]]
+    $arrayPush[redditimgs;$get[rpsrc]]
+    ]
+    $jsonLoad[rpres;$default[$env[rpimg;resolutions];{}]]
+    $arrayForEach[rpres;rpresitem;
+    $let[rpurl;$env[rpresitem;url]]
+    $if[$and[$or[$get[rpurl]==;$get[rpurl]==undefined;$get[rpurl]==null]==false;$checkContains[$get[rpurl];width=1080]]==true;
+    $let[rpurl;$djsEval[require("entities").decodeHTML(ctx.getKeyword("rpurl"))]]
+    $arrayPush[redditimgs;$get[rpurl]]
+    ]
+    ]
+    ]
+    ]
+    $arrayUnique[redditimgs;redditimgs]
+    $arraySlice[redditimgs;redditimgs;0;10]
+    $if[$get[redditmedia]==;
+$let[redditmedia;$env[redditimgs;0]]
+$if[$or[$get[redditmedia]==;$get[redditmedia]==undefined;$get[redditmedia]==null];$let[redditmedia;]]
+]
+    ]
+    ]
+    ]
+    ]
+
+    $if[$get[redditjsonok]==false;
     $c[Reddit partial-post]
     $httpAddHeader[User-Agent;$get[agent]]
     $httpAddHeader[Accept;text/vnd.reddit.partial+html, text/html]
@@ -436,9 +555,6 @@ export default {
     $let[redditpstatus;$httpRequest[https://www.reddit.com/svc/shreddit/partial-post/reddit/t3_$env[filterid;id]?render-mode=partial;GET;redditpbody]]
     $let[redditpbody;$default[$env[redditpbody];]]
     $let[redditpok;$and[$get[redditpstatus]==200;$charCount[$trim[$get[redditpbody]]]>0;$checkContains[$get[redditpbody];<shreddit-post]]]
-    
-    $arrayLoad[redditimgs]
-    $let[redditmedia;]
 
     $if[$get[redditpok]==true;
     $let[redditposttag;$advancedTextSplit[$get[redditpbody];<shreddit-post ;1;>;0]]
@@ -483,7 +599,10 @@ export default {
     ]
     $arrayUnique[redditimgs;redditimgs]
     $arraySlice[redditimgs;redditimgs;0;10]
-    $if[$get[redditmedia]==;$let[redditmedia;$env[redditimgs;0]]]
+    $if[$get[redditmedia]==;
+$let[redditmedia;$env[redditimgs;0]]
+$if[$or[$get[redditmedia]==;$get[redditmedia]==undefined;$get[redditmedia]==null];$let[redditmedia;]]
+]
     ;
     $c[Reddit embed]
     $httpAddHeader[User-Agent;$get[agent]]
@@ -535,51 +654,11 @@ export default {
     ]
     $arrayUnique[redditimgs;redditimgs]
     $arraySlice[redditimgs;redditimgs;0;10]
-    $if[$get[redditmedia]==;$let[redditmedia;$env[redditimgs;0]]]
-    ;
-    $c[Reddit RSS]
-    $httpAddHeader[User-Agent;$get[agent]]
-    $httpAddHeader[Accept;application/atom+xml]
-    $httpAddHeader[Accept-Encoding;gzip, br]
-    $if[$getCache[initclientmusic;authmusic_reddit]!=;$httpAddHeader[Cookie;$getCache[initclientmusic;authmusic_reddit]]]
-    $httpSetContentType[Text]
-    $let[redditrurl;$if[$endsWith[$get[redditurl];/];$get[redditurl].rss;$get[redditurl]/.rss]]
-    $let[redditrstatus;$httpRequest[$get[redditrurl];GET;redditrbody]]
-    $let[redditrbody;$default[$env[redditrbody];]]
-    $let[redditrok;$and[$get[redditrstatus]==200;$charCount[$trim[$get[redditrbody]]]>0;$checkContains[$get[redditrbody];<entry>]]]
-    $if[$get[redditrok]==false;$return[{"status":null,"results":{"error":"Reddit content unavailable"}}]]
-    $let[redditentry;$advancedTextSplit[$get[redditrbody];<entry>;1]]
-    $let[reddittitle;$advancedTextSplit[$get[redditentry];<title>;1;</title>;0]]
-    $let[redditauthor;$advancedTextSplit[$get[redditentry];<name>;1;</name>;0]]
-    $let[redditauthor;$replace[$get[redditauthor];/u/;]]
-    $let[redditcontent;$advancedTextSplit[$get[redditentry];<content type="html">;1;</content>;0]]
-    $let[redditcontent;$djsEval[require("entities").decodeHTML(ctx.getKeyword("redditcontent"))]]
-    $let[reddittitle;$djsEval[require("entities").decodeHTML(ctx.getKeyword("reddittitle"))]]
-
-    $arrayLoad[redditrawimgs;https://;$get[redditcontent]]
-    $!arrayShift[redditrawimgs]
-    $arrayForEach[redditrawimgs;rx;
-    $let[reddithost;$advancedTextSplit[$env[rx];/;0]]
-    $let[redditrawimg;$env[rx]]
-    $let[redditimg;https://$djsEval[require("entities").decodeHTML(ctx.getKeyword("redditrawimg")).split(String.fromCharCode(34)).at(0).split(" ").at(0)]]
-    $if[$get[reddithost]==i.redd.it;$arrayPush[redditimgs;$get[redditimg]]]
+    $if[$get[redditmedia]==;
+$let[redditmedia;$env[redditimgs;0]]
+$if[$or[$get[redditmedia]==;$get[redditmedia]==undefined;$get[redditmedia]==null];$let[redditmedia;]]
+]
     ]
-    $if[$arrayLength[redditimgs]==0;
-    $arrayLoad[redditrawpre;https://;$get[redditcontent]]
-    $!arrayShift[redditrawpre]
-    $arrayForEach[redditrawpre;rx;
-    $let[reddithost;$advancedTextSplit[$env[rx];/;0]]
-    $let[redditrawimg;$env[rx]]
-    $let[redditimg;https://$djsEval[require("entities").decodeHTML(ctx.getKeyword("redditrawimg")).split(String.fromCharCode(34)).at(0).split(" ").at(0)]]
-    $if[$and[$or[$get[reddithost]==preview.redd.it;$get[reddithost]==cf.preview.redd.it;$get[reddithost]==external-preview.redd.it];$checkContains[$get[redditimg];/snoovatar/]==false;$or[$checkContains[$get[redditimg];width=1080];$checkContains[$get[redditimg];width=]==false]];$arrayPush[redditimgs;$get[redditimg]]]
-    ]
-    ]
-    $arrayUnique[redditimgs;redditimgs]
-    $arraySlice[redditimgs;redditimgs;0;10]
-
-    $let[redditvpath;$advancedTextSplit[$get[redditcontent];https://v.redd.it/;1;";0]]
-    $if[$get[redditvpath]!=;$let[redditmedia;https://v.redd.it/$get[redditvpath]]]
-    $if[$get[redditmedia]==;$let[redditmedia;$env[redditimgs;0]]]
     ]
     ]
 
@@ -594,10 +673,12 @@ export default {
     $jsonLoad[redgifsbody;$env[redgifsbody]]
     $let[redgifsmedia;$default[$env[redgifsbody;gif;urls;hd];$env[redgifsbody;gif;urls;sd]]]
     $if[$get[redgifsmedia]!=;$let[redditmedia;$get[redgifsmedia]]]
+    $arrayLoad[redditimgs]
     $let[redgifsposter;$default[$env[redgifsbody;gif;urls;poster];$env[redgifsbody;gif;thumbnail]]]
     $if[$get[redgifsposter]!=;$arrayPush[redditimgs;$get[redgifsposter]]]
     ]
     ]
+    $if[$and[$get[redditmedia]==;$get[reddittitle]==;$arrayLength[redditimgs]==0];$return[{"status":null,"results":{"error":"Reddit content unavailable"}}]]
 
     $jsonLoad[rty;{}]
     $!jsonSet[rty;author;$get[redditauthor]]
@@ -606,8 +687,9 @@ export default {
     $!jsonSet[rty;postid;$env[filterid;id]]
     $!jsonSet[rty;images;$env[redditimgs]]
     $let[results;{"status":null,"results":$jsonStringify[rty]}]
-    ]
 
+
+    ]
     $if[$env[filterid;type]==redgifs;
     $let[redgifsid;$env[filterid;id]]
     $callLocalFunction[redgifsget]
