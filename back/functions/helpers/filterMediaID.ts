@@ -30,7 +30,7 @@ export default {
     $if[$endsWith[$get[host];music.apple.com];$let[type;applemusic]]
     $if[$endsWith[$get[host];deezer.com];$let[type;deezer]]
     $if[$and[$endsWith[$get[host];instagram.com];$startsWith[$get[paths];/reels/audio/]];$let[type;instagramaudio];$if[$endsWith[$get[host];instagram.com];$let[type;instagram]]]
-    $if[$endsWith[$get[host];threads.com];$let[type;threads]]
+    $if[$or[$endsWith[$get[host];threads.com];$endsWith[$get[host];threads.net]];$let[type;threads]]
     $let[reddithost;$or[$get[host]==reddit.com;$endsWith[$get[host];.reddit.com];$get[host]==redditmedia.com;$endsWith[$get[host];.redditmedia.com];$get[host]==redd.it]]
     $if[$get[reddithost]==true;
     $let[type;reddit]

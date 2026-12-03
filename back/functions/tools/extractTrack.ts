@@ -20,6 +20,15 @@ export default {
     $let[url;$env[url]]
     $let[spliturl;$advancedTextSplit[$get[url];://;1]]
     $let[agent;$if[$or[$env[userAgent]==;$env[userAgent]==null];$callFunction[configMusic;default_userAgent_desktop];$env[userAgent]]]
+
+    $if[$advancedTextSplit[$get[url];/share/;1]!=;
+    $let[resolvedshare;$djsEval[fetch(ctx.getKeyword("url")).then(a=>a.url).catch()]]
+    $if[$or[$get[resolvedshare]==;$get[resolvedshare]==undefined]==false;
+    $let[url;$replace[$get[resolvedshare];threads.net;threads.com]]
+    $let[spliturl;$advancedTextSplit[$get[url];://;1]]
+    ]
+    ]
+
     $jsonLoad[filterid;$callFunction[filterMediaID;https://$get[spliturl]]]
     $onlyIf[$or[$env[filterid;id]==null;$env[filterid;type]==null]!=true;$return]
     $arrayLoad[results]
@@ -678,6 +687,7 @@ $if[$or[$get[redditmedia]==;$get[redditmedia]==undefined;$get[redditmedia]==null
     $if[$get[redgifsposter]!=;$arrayPush[redditimgs;$get[redgifsposter]]]
     ]
     ]
+    $if[$env[filterid;type]==reddit;
     $if[$and[$get[redditmedia]==;$get[reddittitle]==;$arrayLength[redditimgs]==0];$return[{"status":null,"results":{"error":"Reddit content unavailable"}}]]
 
     $jsonLoad[rty;{}]
@@ -687,6 +697,7 @@ $if[$or[$get[redditmedia]==;$get[redditmedia]==undefined;$get[redditmedia]==null
     $!jsonSet[rty;postid;$env[filterid;id]]
     $!jsonSet[rty;images;$env[redditimgs]]
     $let[results;{"status":null,"results":$jsonStringify[rty]}]
+    ]
 
 
     ]
