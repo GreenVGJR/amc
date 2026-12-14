@@ -49,6 +49,7 @@ export default [{
     ]
     $deleteCache[initclientmusic;disablecookiesyt]
     ]]
+    $async[$callFunction[generateAuth;lastfm;;true]]
     $async[$callFunction[generateAuth;tiktok;;true]]
     $async[$callFunction[generateAuth;instagram;;true]]
     $async[$callFunction[generateAuth;soundcloud;;true]]

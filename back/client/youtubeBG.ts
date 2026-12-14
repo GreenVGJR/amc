@@ -1,8 +1,16 @@
 import { Logger } from "@tryforge/forgescript";
 import { JSDOM } from "jsdom";
 import config from "../config.json" with { type: "json" };
+import ytClients from "./youtubeClients.ts";
 
-const { default_userAgent_desktop } = config;
+const { default_userAgent_desktop, useClientYT } = config;
+const bgClient: any = (ytClients as any)[String(useClientYT || "").toUpperCase()];
+const BG_IS_MWEB = String(useClientYT || "").toUpperCase() === "MWEB";
+const BG_ORIGIN = BG_IS_MWEB ? "https://m.youtube.com" : "https://www.youtube.com";
+const BG_HOMEPAGE_URL = BG_IS_MWEB ? "https://m.youtube.com/?app=m&persist_app=1" : "https://www.youtube.com/";
+const BG_EXPECTED_CLIENT_NAME = BG_IS_MWEB ? "MWEB" : null;
+const BG_WATCH_CONFIG_ID = BG_IS_MWEB ? "WEB_PLAYER_CONTEXT_CONFIG_ID_MWEB_WATCH" : "WEB_PLAYER_CONTEXT_CONFIG_ID_KEVLAR_WATCH";
+const BG_USER_AGENT = BG_IS_MWEB ? (bgClient?.userAgent || "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36") : default_userAgent_desktop;
 
 const YTBG_KEY = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw";
 const POTOKEN_REQUEST_KEY = 'O43z0dpjhgX20SCx4KAo';
@@ -39,6 +47,7 @@ function setVisitorData(visitorData: any) {
     bgVisitorData = visitorData;
 }
 let bgInitPromise: any = null;
+let bgInstallPromise: any = null;
 let bgRefreshPromise: any = null;
 const poTokenCache = new Map<string, any>();
 const POT_CACHE_KEY_VERSION = '|v2'; // bump when mint inputs change (drops stale pots)
@@ -49,9 +58,9 @@ function potCacheKey(videoId: any) {
 function ensureBgDom(ytConfig?: any) {
     if (bgDomInitialized && !ytConfig) return;
     const dom: any = new JSDOM('<!DOCTYPE html><html lang="en"><head><title></title></head><body></body></html>', {
-        url: 'https://www.youtube.com/',
-        referrer: 'https://www.youtube.com/',
-        userAgent: default_userAgent_desktop
+        url: BG_ORIGIN + '/',
+        referrer: BG_ORIGIN + '/',
+        userAgent: BG_USER_AGENT
     } as any);
     if (ytConfig) dom.window.yt = { config_: ytConfig };
     Object.assign(globalThis, {
@@ -70,11 +79,11 @@ function ensureBgDom(ytConfig?: any) {
 // Challenge source 1 (preferred for web clients): page-embedded ytAtN.
 async function installFromPageChallenge() {
     const { parseLooseJSON } = await getBgModules();
-    const pageRes = await fetch('https://www.youtube.com/', {
+    const pageRes = await fetch(BG_HOMEPAGE_URL, {
         headers: {
             'accept': '*/*',
             'accept-language': 'en-US',
-            'user-agent': default_userAgent_desktop
+            'user-agent': BG_USER_AGENT
         }
     });
     if (!pageRes.ok) throw new Error(`watch page fetch failed: ${pageRes.status}`);
@@ -87,6 +96,11 @@ async function installFromPageChallenge() {
     } catch {
         throw new Error('ytcfg parse failed');
     }
+    const pageClientName = ytConfig?.INNERTUBE_CONTEXT?.client?.clientName;
+    const pageHasEventId = !!ytConfig?.EVENT_ID;
+    const pageHasWatchConfig = !!ytConfig?.WEB_PLAYER_CONTEXT_CONFIGS?.[BG_WATCH_CONFIG_ID];
+    Logger.info(`/ [YoutubeBG] Page challenge surface=${BG_ORIGIN} client=${pageClientName || "unknown"} version=${ytConfig?.INNERTUBE_CONTEXT?.client?.clientVersion || "unknown"} EVENT_ID=${pageHasEventId} watchConfig=${pageHasWatchConfig}`);
+    if (BG_EXPECTED_CLIENT_NAME && pageClientName !== BG_EXPECTED_CLIENT_NAME) throw new Error(`page client mismatch: expected ${BG_EXPECTED_CLIENT_NAME}, got ${pageClientName}`);
     const atnMatch = pageHtml.match(/window\.ytAtN\(\s*({[\s\S]*?})\s*\)/);
     if (!atnMatch) throw new Error('ytAtN challenge not found in page HTML');
     const challengeResponse = parseLooseJSON(atnMatch[1])?.R;
@@ -94,7 +108,7 @@ async function installFromPageChallenge() {
     if (!bgChallenge?.program || !bgChallenge?.globalName) throw new Error('page bgChallenge incomplete');
     const interpreterUrl = bgChallenge.interpreterUrl?.privateDoNotAccessOrElseTrustedResourceUrlWrappedValue;
     if (!interpreterUrl) throw new Error('page interpreter URL missing');
-    const interpRes = await fetch(`https:${interpreterUrl}`, { headers: { 'user-agent': default_userAgent_desktop } });
+    const interpRes = await fetch(`https:${interpreterUrl}`, { headers: { 'user-agent': BG_USER_AGENT } });
     if (!interpRes.ok) throw new Error(`interpreter fetch failed: ${interpRes.status}`);
     const interpreterJs = await interpRes.text();
     if (!interpreterJs) throw new Error('empty interpreter script');
@@ -123,13 +137,17 @@ async function installFromWaaChallenge() {
 
 async function installBotGuardInterpreter() {
     if (bgProgram && bgGlobalName) return;
-    try {
-        await installFromPageChallenge();
-        Logger.info(`/ [YoutubeBG] BotGuard challenge source: page ytAtN`);
-    } catch (e: any) {
-        console.error('Page challenge failed, falling back to WAA Create:', e?.message || e);
-        await installFromWaaChallenge();
-    }
+    if (bgInstallPromise) return bgInstallPromise;
+    bgInstallPromise = (async () => {
+        try {
+            await installFromPageChallenge();
+            Logger.info(`/ [YoutubeBG] BotGuard challenge source: page ytAtN surface=${BG_ORIGIN}`);
+        } catch (e: any) {
+            console.error('Page challenge failed, falling back to WAA Create:', e?.message || e);
+            await installFromWaaChallenge();
+        }
+    })().finally(() => { bgInstallPromise = null; });
+    return bgInstallPromise;
 }
 
 // Integrity token and its minter MUST come from the same BotGuard snapshot,

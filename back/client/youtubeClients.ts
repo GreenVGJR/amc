@@ -11,6 +11,8 @@ export interface YoutubeClientConfig {
     androidSdkVersion?: number;
     userAgent?: string;
     clientFormFactor?: string;
+    platform?: string;
+    screenPixelDensity?: number;
     embedded?: boolean;
     embedUrl?: string;
 }
@@ -106,6 +108,21 @@ const list_clients: Record<string, YoutubeClientConfig> = {
         "clientFormFactor": "UNKNOWN_FORM_FACTOR",
         "deviceMake": "",
         "deviceModel": ""
+    },
+    "MWEB": {
+        "targetDomain": "m.youtube.com",
+        "client_id": null,
+        "client_secret": null,
+        "clientName": 2,
+        "clientVersion": "2.20261211.00.00",
+        "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
+        "osName": "Android",
+        "osVersion": "10",
+        "deviceMake": "Generic",
+        "deviceModel": "Android 10.0",
+        "platform": "MOBILE",
+        "clientFormFactor": "SMALL_FORM_FACTOR",
+        "screenPixelDensity": 2
     },
     // required youtubei.js for solve n challenge
     // required youtube cookies

@@ -32,7 +32,7 @@ const require = createRequire(import.meta.url);
 const cacheDir = path.join(import.meta.dirname, "ytCacheTracks");
 fs.mkdirSync(cacheDir, { recursive: true });
 
-import { initBotGuard, refreshBotGuardIntegrity, generateCbPot, generateSessionPoToken, generateAnonPOT, setVisitorData } from "./youtubeBG.ts";
+import { initBotGuard, refreshBotGuardIntegrity, invalidateBotGuard, generateCbPot, generateSessionPoToken, generateAnonPOT, setVisitorData } from "./youtubeBG.ts";
 import { searchSoundcloudFallback } from "./soundcloudConfig.ts";
 
 let vt;
@@ -147,9 +147,9 @@ const generateVisitor = async () => {
 	if (visitorPromise) return visitorPromise;
 	visitorPromise = (async () => {
 		try {
-			const url = "https://www.youtube.com/sw.js_data";
+			const url = targetClient === "MWEB" ? `https://${hostdomain}/sw.js_data` : "https://www.youtube.com/sw.js_data";
 			const headers: Record<string, string> = {
-				"User-Agent": default_userAgent_desktop,
+				"User-Agent": targetClient === "MWEB" ? APIuserAgent : default_userAgent_desktop,
 			};
 			if (ytcookies || tempytcookies) {
 				headers.Cookie = ytcookies || tempytcookies;
@@ -275,6 +275,7 @@ async function fetchSignatureTimestamp(force = false) {
 
 	signatureTimestampPromise = Promise.resolve()
 		.then(async () => {
+			if (usePoToken) { try { await initBotGuard(); } catch {} }
 			const { Player, Platform } = require("youtubei.js");
 			Platform.shim.eval = (data, env) => {
 				return new Function(...Object.keys(env), data.output)(...Object.values(env));
@@ -689,7 +690,7 @@ async function createYoutubeStreamFromPlayer(a: any, lstracks: string, trackInfo
 					alr: "no",
 					cver: useClient.clientVersion,
 					cpn,
-				});
+        });
 				changeLength = true;
 				durationLength = parseInt(a.videoDetails?.lengthSeconds || 0);
 				streamingLength = String(frso.contentLength);
@@ -747,6 +748,7 @@ async function createYoutubeStreamFromPlayer(a: any, lstracks: string, trackInfo
 		};
 
 		if (!skipOnCheckFormat) {
+			let potRerolls = 0;
 			for (let headAttempt = 0; headAttempt <= maxHeadRetries; headAttempt++) {
 				try {
 					filterlocation = await headCheck(finalurl + (contentPoToken ? "&pot=" + contentPoToken : ""));
@@ -756,13 +758,30 @@ async function createYoutubeStreamFromPlayer(a: any, lstracks: string, trackInfo
 				secfinalurl = filterlocation.url;
 				finalWithPot = contentPoToken && !secfinalurl.includes("pot=") ? secfinalurl + "&pot=" + contentPoToken : secfinalurl;
 
-				if ((filterlocation.status !== 403 && filterlocation.status !== 429) || !changeLength || skipOnCheckFormat) {
+				if (filterlocation.status !== 403 && filterlocation.status !== 429) {
 					break;
 				}
 
 				if (headAttempt < maxHeadRetries) {
 					await new Promise((r) => setTimeout(r, 1000 * (headAttempt + 1)));
+					continue;
 				}
+
+				if (usePoToken && potRerolls < 2) {
+					potRerolls++;
+					try {
+						invalidateBotGuard();
+						await initBotGuard();
+						await fetchSignatureTimestamp(true);
+						const cbPotRetry = await generateCbPot(videoId, actuallk.visitorData);
+						contentPoToken = cbPotRetry.isReal ? encodeURIComponent(cbPotRetry.token) : null;
+						Logger.info(`/ [YoutubeConfig] Re-rolled PoToken after HTTP ${filterlocation.status} (attempt ${potRerolls}/2)`);
+					} catch {}
+					headAttempt = -1;
+					continue;
+				}
+
+				break;
 			}
 		} else {
 			filterlocation = { status: 200, url: finalurl };

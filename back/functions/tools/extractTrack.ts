@@ -469,7 +469,7 @@ export default {
     $let[redditcontent;$default[$env[redditpost;selftext_html];$env[redditpost;selftext]]]
     $if[$get[redditcontent]==undefined;$let[redditcontent;]]
     $let[redditcontent;$djsEval[require("entities").decodeHTML(ctx.getKeyword("redditcontent"))]]
-    $let[redditposturl;$default[$env[redditpost;url_overridden_by_dest];$env[redditpost;url]]]
+    $let[redditposturl;$default[$env[redditpost;url_overridden_by_dest];$default[$env[redditpost;url];$env[redditpost;crosspost_parent_list;0;url_overridden_by_dest]]]]
     $if[$get[redditposturl]==undefined;$let[redditposturl;]]
     $let[redditposturl;$djsEval[require("entities").decodeHTML(ctx.getKeyword("redditposturl"))]]
     $let[redditcontent;$trim[$get[redditcontent] $get[redditposturl]]]
@@ -515,6 +515,19 @@ export default {
     $let[redditvidid;$advancedTextSplit[$get[redditvurl];v.redd.it/;1;/;0]]
     $if[$get[redditvidid]!=;$let[redditmedia;https://v.redd.it/$get[redditvidid]]]
     ]
+    $if[$get[redditvidid]==;
+    $jsonLoad[redditmmvideos;$jsonEntries[redditmm]]
+    $arrayForEach[redditmmvideos;rmv;
+    $if[$env[rmv;1;e]==RedditVideo;
+    $if[$get[redditvidid]==;$let[redditvidid;$env[rmv;1;id]]]
+    ]
+    ]
+    ]
+    $if[$get[redditvidid]==;
+    $let[redditurlvideo;$default[$env[redditpost;url_overridden_by_dest];$env[redditpost;url]]]
+    $if[$checkContains[$get[redditurlvideo];v.redd.it/];$let[redditvidid;$advancedTextSplit[$get[redditurlvideo];v.redd.it/;1;/;0]]]
+    ]
+    $if[$get[redditvidid]!=;$if[$get[redditmedia]==;$let[redditmedia;https://v.redd.it/$get[redditvidid]]]]
 
     $c[Reddit JSON images]
     $let[redditdirectimg;$default[$env[redditpost;url_overridden_by_dest];$env[redditpost;url]]]
@@ -544,6 +557,14 @@ export default {
     ]
     $arrayUnique[redditimgs;redditimgs]
     $arraySlice[redditimgs;redditimgs;0;10]
+    $let[redditexthost;$advancedTextSplit[$get[redditposturl];/;2]]
+    $if[$and[$get[redditmedia]==;$get[redditposturl]!=;$or[$checkContains[$env[redditpost;post_hint];video];$checkContains[$env[redditpost;crosspost_parent_list;0;post_hint];video];$get[redditexthost]==x.com;$get[redditexthost]==www.x.com;$get[redditexthost]==twitter.com;$get[redditexthost]==www.twitter.com;$get[redditexthost]==mobile.twitter.com];$get[redditexthost]!=reddit.com;$get[redditexthost]!=www.reddit.com;$get[redditexthost]!=i.redd.it;$get[redditexthost]!=v.redd.it;$get[redditexthost]!=preview.redd.it;$get[redditexthost]!=external-preview.redd.it;$get[redditexthost]!=redgifs.com;$get[redditexthost]!=www.redgifs.com];
+    $let[redditextmedia;$callFunction[fallbackPlaybackTrack;$get[redditposturl];v]]
+    $if[$and[$get[redditextmedia]!=;$get[redditextmedia]!=null;$get[redditextmedia]!=live;$advancedTextSplit[$get[redditextmedia];|;0]!=bot]==true;
+    $let[redditmedia;$get[redditextmedia]]
+    $arraySlice[redditimgs;redditimgs;0;1]
+    ]
+    ]
     $if[$get[redditmedia]==;
 $let[redditmedia;$env[redditimgs;0]]
 $if[$or[$get[redditmedia]==;$get[redditmedia]==undefined;$get[redditmedia]==null];$let[redditmedia;]]
@@ -553,7 +574,7 @@ $if[$or[$get[redditmedia]==;$get[redditmedia]==undefined;$get[redditmedia]==null
     ]
     ]
 
-    $if[$get[redditjsonok]==false;
+    $if[$or[$get[redditjsonok]==false;$get[redditvidid]!=];
     $c[Reddit partial-post]
     $httpAddHeader[User-Agent;$get[agent]]
     $httpAddHeader[Accept;text/vnd.reddit.partial+html, text/html]

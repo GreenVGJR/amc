@@ -195,7 +195,9 @@ $wait[10]
 ]
 $if[$and[$get[vafmode]==true;$isJSON[$get[storeobjecthttp]]];
 $jsonLoad[imagecheck;$get[storeobjecthttp]]
-$if[$env[imagecheck;results;images;1]!=;$return[$callLocalFunction[vnmlcodes;chain]]]
+$let[imagecheckmedia;$env[imagecheck;results;media]]
+$let[imagecheckvideo;$or[$isJSON[$get[imagecheckmedia]];$checkContains[$get[imagecheckmedia];.mp4];$checkContains[$get[imagecheckmedia];.m3u8];$checkContains[$get[imagecheckmedia];.webm];$checkContains[$get[imagecheckmedia];v.redd.it/];$checkContains[$get[imagecheckmedia];packaged-media.redd.it/];$checkContains[$get[imagecheckmedia];video.twimg.com/];$checkContains[$get[imagecheckmedia];googlevideo.com/]]]
+$if[$and[$env[imagecheck;results;images;1]!=;$get[imagecheckvideo]==false];$return[$callLocalFunction[vnmlcodes;chain]]]
 ]
 $if[$advancedTextSplit[$trimLines[$get[getcdn]];|;0]!=bot;
 ;

@@ -94,7 +94,7 @@ const music = new ForgeMusic({
                 }
             }
 
-            try {
+          try {
                 return await fallbackYTStream(track.url, track);
             } catch {
                 return null;

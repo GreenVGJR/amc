@@ -835,6 +835,137 @@ export default {
     $deleteCache[pornamecachingretry;authretry_redgifs]
     ]
     ]
+    $if[$or[$env[type]==all;$env[type]==lastfm];
+    $if[$get[typedebug];$chalkLog[Generating Last.FM            | Cookies;cyan]]
+    $try[
+        $httpAddHeader[User-Agent;$get[agent]]
+        $httpAddHeader[Accept-Encoding;gzip, deflate, br]
+        $httpAddHeader[Accept;text/html, application/xhtml+xml, application/xml\;q=0.9, */*\;q=0.8]
+        $httpAddHeader[Accept-Language;en-US,en\;q=0.9]
+        $httpAddHeader[Sec-Fetch-Dest;document]
+        $httpAddHeader[Sec-Fetch-Mode;navigate]
+        $httpAddHeader[Sec-Fetch-Site;none]
+        $httpAddHeader[Sec-Fetch-User;?1]
+        $httpSetContentType[Text]
+        $let[nkalsglastmnvjss;$httpRequest[https://www.last.fm/pro;HEAD]]
+        $let[nnknlbsdhcookies;$callFunction[filterCookies;1;$httpGetHeader[Set-Cookie]]]
+        $httpAddHeader[User-Agent;$get[agent]]
+        $httpAddHeader[Accept-Encoding;gzip, deflate, br]
+        $httpAddHeader[Accept;text/html, application/xhtml+xml, application/xml\;q=0.9, */*\;q=0.8]
+        $httpAddHeader[Accept-Language;en-US,en\;q=0.9]
+        $httpAddHeader[Sec-Fetch-Dest;document]
+        $httpAddHeader[Sec-Fetch-Mode;navigate]
+        $httpAddHeader[Sec-Fetch-Site;none]
+        $httpAddHeader[Sec-Fetch-User;?1]
+        $httpAddHeader[Cookie;$get[nnknlbsdhcookies]]
+        $let[nkalsglastmnvjss2;$httpRequest[https://www.last.fm/join;GET;lattngres]]
+        $let[nnknlbsdhcookies;$callFunction[filterCookies;2;$get[nnknlbsdhcookies];$callFunction[filterCookies;1;$httpGetHeader[Set-Cookie]]]]
+        $let[fingerprintidlastfm;$advancedTextSplit[$env[lattngres];/_fs-ch-;1;/;0]]
+        $if[$get[fingerprintidlastfm]==;
+        $if[$or[$checkContains[$get[nnknlbsdhcookies];_fs_cd_cp];$checkContains[$get[nnknlbsdhcookies];_fs_ch_cp]]==true;
+        $let[nnknlbslvhcookies;$get[nnknlbsdhcookies]]
+        ]
+        ;
+        $logger[Warn;Solving fastly challenge - Last.FM]
+        $httpAddHeader[User-Agent;$get[agent]]
+        $httpAddHeader[Accept;*/*]
+        $httpAddHeader[Accept-Encoding;gzip, deflate, br]
+        $httpAddHeader[Referer;https://www.last.fm/join]
+        $httpAddHeader[Cookie;$get[nnknlbsdhcookies]]
+        $httpAddHeader[Sec-Fetch-Dest;script]
+        $httpAddHeader[Sec-Fetch-Mode;cors]
+        $httpAddHeader[Sec-Fetch-Site;same-origin]
+        $httpSetContentType[Text]
+        $let[lastfmscriptstatus;$httpRequest[https://www.last.fm/_fs-ch-$get[fingerprintidlastfm]/script.js?reload=true;GET;lastfmscript]]
+        $let[nnknlbsdhcookies;$callFunction[filterCookies;2;$get[nnknlbsdhcookies];$callFunction[filterCookies;1;$httpGetHeader[Set-Cookie]]]]
+        $let[lastfmsolverresult;$djsEval[(async()=>{const crypto=require('crypto')\\;
+const jar=new Map()\\;
+const jarStr=ctx.getKeyword("nnknlbsdhcookies")||""\\;
+for(const pair of jarStr.split('\\;')){const eq=pair.indexOf('=')\\; if(eq>0) jar.set(pair.slice(0,eq).trim(),pair.slice(eq+1).trim())}\\;
+const UA=ctx.getKeyword("agent")\\;
+const chId=ctx.getKeyword("fingerprintidlastfm")\\;
+const basePath='/_fs-ch-'+chId\\;
+const origin='https://www.last.fm'\\;
+function cookieHeader(){return Array.from(jar.entries()).map(function(e){return e.at(0)+'='+e.at(1)}).join('\\; ')}\\;
+function mergeCookies(resp){const list=resp.headers.getSetCookie?resp.headers.getSetCookie():Array()\\; for(const sc of list){const pair=sc.split('\\;').at(0)\\; const eq=pair.indexOf('=')\\; if(eq>0) jar.set(pair.slice(0,eq).trim(),pair.slice(eq+1).trim())}}\\;
+function baseHeaders(extra){return Object.assign({'User-Agent':UA,'Accept-Language':'en-US,en\\;q=0.9','Cookie':cookieHeader()},extra||{})}\\;
+function solvePow(ch){const chars='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'\\; for(let i=0;i<chars.length;i++){for(let l=0;l<chars.length;l++){const ans=chars.charAt(i)+chars.charAt(l)\\; const h=crypto.createHash('sha256').update(ch.base+ans).digest('hex')\\; if(h===ch.hash) return {ty:'pow',base:ch.base,answer:ans,hmac:ch.hmac,expires:ch.expires}\\;}}\\;
+return null\\;
+}
+function clientMetrics(){
+const isFirefox=UA.indexOf('Firefox')>=0\\;
+const signals={rtt:isFirefox?{error:'BotdError: navigator.connection is undefined'}:{value:50},android:false,browserKind:isFirefox?'firefox':'chrome',browserEngineKind:isFirefox?'gecko':'blink',documentFocus:true,userAgent:UA,appVersion:UA.indexOf('Windows')>=0?'5.0 (Windows)':'5.0 (X11)',windowSize:{outerWidth:1536,outerHeight:836,innerWidth:1135,innerHeight:740},pdfViewerEnabled:true,pluginsLength:5,pluginsArray:true,productSub:'20100101',windowExternal:'[object External\\]',mimeTypesConsistent:true,evalLength:37,webGL:{vendor:'Mozilla',renderer:'Radeon HD 3200 Graphics, or similar'},webDriver:false,languages:{value:Array('en-US','en-US','en')},documentElementKeys:Array('lang'),functionBind:'function bind() {'+String.fromCharCode(10)+'    [native code'+String.fromCharCode(93)+String.fromCharCode(10)+'}',distinctiveProps:{awesomium:false,cef:false,cefsharp:false,coachjs:false,fminer:false,geb:false,nightmarejs:false,phantomas:false,phantomjs:false,playwright:false,rhino:false,selenium:false,sequentum:false,slimerjs:false,webdriverio:false,webdriver:false,headless_chrome:false},iframeSrcdoc:{value:{hasSelfGet:false}},notificationPermissions:{value:false},webglMath:{available:true,claimsHardware:true,vendorFamily:'amd',mathProbed:true,sampleMatches:{swiftshader:Array(0,1,0,0),llvmpipe:Array(2,0,1,0)},renderProbed:true,renderMatch:null}}\\;
+const detectorResults={detectAppVersion:'',detectDocumentAttributes:'',detectErrorTrace:'',detectEvalLengthInconsistency:'',detectFunctionBind:'',detectLanguagesLengthInconsistency:'',detectPluginsArray:'',detectPluginsLengthInconsistency:'',detectProcess:'',detectPuppeteerStealth:'',detectSpoofedGpuMath:'',detectUserAgent:'',detectWebDriver:'',detectWebGL:'',detectWindowExternal:'',detectWindowSize:'',detectMimeTypesConsistent:'',detectProductSub:'',detectDistinctiveProperties:'',detectSpoofedDevice:''}\\;
+return {ty:'clientmetrics',webdriver:false,bot_detection_result:{bot_detected:false,bot_kind:null},browser_metrics:{client_data:JSON.stringify(signals),error_trace:null},evidence:{datacenter_vgpu:false},detector_results:detectorResults,v:2}\\;
+}
+async function solveChallenge(ch,token){
+if(ch.ty==='pow') return solvePow(ch.data)\\;
+if(ch.ty==='clientmetrics') return clientMetrics()\\;
+if(ch.ty==='pat'){
+const r=await fetch(origin+basePath+'/pat?token='+encodeURIComponent(token),{method:'POST',headers:baseHeaders({accept:'text/plain','content-type':'application/json',Origin:origin,Referer:'https://www.last.fm/join','Sec-Fetch-Dest':'empty','Sec-Fetch-Mode':'cors','Sec-Fetch-Site':'same-origin'}),credentials:'same-origin'})\\;
+mergeCookies(r)\\;
+if(r.status===200){const j=await r.json().catch(function(){return {}}) \\; return {ty:'pat',auth:j.auth||''}}\\;
+return {ty:'pat',auth:''}\\;
+}
+return null\\;
+}
+try{
+const scriptTxt=ctx.getEnvironmentKey('lastfmscript')||''\\;
+const initIdx=scriptTxt.lastIndexOf('init([')\\;
+if(initIdx<0) return JSON.stringify({ok:false,stage:'no-init',jar:cookieHeader()})\\;
+const after=scriptTxt.slice(initIdx+6)\\;
+const chEnd=after.indexOf('\\],')\\;
+if(chEnd<0) return JSON.stringify({ok:false,stage:'no-init',jar:cookieHeader()})\\;
+const chJson='['+after.slice(0,chEnd+1)+'\\]'\\;
+let challenges=Array()\\;
+try{challenges=JSON.parse(chJson)}catch(e){challenges=JSON.parse('[{"ty":"pat","data":{}}\\]')}\\;
+const rest=after.slice(chEnd+2)\\;
+const q1=rest.indexOf('"')\\;
+const q2=rest.indexOf('"',q1+1)\\;
+let token=q1>=0&&q2>q1?rest.slice(q1+1,q2):''\\;
+let lastStatus=0\\;
+let lastTrace=null\\;
+for(let round=0;round<3;round++){
+const data=Array()\\;
+for(const ch of challenges){const entry=await solveChallenge(ch,token)\\; if(entry) data.push(entry)}\\;
+const r=await fetch(origin+basePath+'/fst-post-back',{method:'POST',headers:baseHeaders({accept:'application/json','content-type':'application/json',Origin:origin,Referer:'https://www.last.fm/join','Sec-Fetch-Dest':'empty','Sec-Fetch-Mode':'cors','Sec-Fetch-Site':'same-origin','Sec-GPC':'1'}),body:JSON.stringify({token:token,data:data})})\\;
+mergeCookies(r)\\;
+lastStatus=r.status\\;
+lastTrace=r.headers.get('Fastly-Trace-ID')\\;
+const j=await r.json().catch(function(){return null})\\;
+if(r.status===200&&j&&j.status==='success') return JSON.stringify({ok:true,stage:'success',round:round,status:r.status,jar:cookieHeader()})\\;
+if(j&&j.ch&&j.tok){challenges=j.ch\\; token=j.tok\\; continue}\\;
+return JSON.stringify({ok:false,stage:'fst-post-back',round:round,status:r.status,trace:lastTrace,jar:cookieHeader()})\\;
+}
+return JSON.stringify({ok:false,stage:'rounds-exhausted',status:lastStatus,trace:lastTrace,jar:cookieHeader()})\\;
+}catch(e){
+return JSON.stringify({ok:false,stage:'error',error:String(e&&e.message||e),jar:cookieHeader()})\\;
+}
+})()]]
+        $jsonLoad[lastfmjson;$get[lastfmsolverresult]]
+        $let[lastfmjar;$default[$env[lastfmjson;jar];$get[nnknlbsdhcookies]]]
+        $if[$env[lastfmjson;ok]==true;
+        $let[nnknlbslvhcookies;$get[lastfmjar]]
+        ]
+        ]
+        $if[$get[nnknlbslvhcookies]!=;$setCache[initclientmusic;authmusic_lastfm;$get[nnknlbslvhcookies]]]
+        $if[$env[successlog]==true;$logger[Info;$if[$get[nnknlbslvhcookies]!=;$cropText[$get[nnknlbslvhcookies];0;10;...];Failed to Retrieve] | Last.FM]]
+    ;$logger[Info;Failed to Retrieve - Last.FM]]
+    $if[$get[nnknlbsdhcookies]==;
+    $setCache[pornamecachingretry;authretry_lastfm;$sum[$default[$getCache[pornamecachingretry;authretry_lastfm];0];1]]
+    $if[$getCache[pornamecachingretry;authretry_lastfm]<=3;
+    $logger[Warn;Re-trying ($getCache[pornamecachingretry;authretry_lastfm]/3) - Last.FM]
+    $wait[5s]
+    $callFunction[generateAuth;lastfm;;true]
+    ;
+    $deleteCache[pornamecachingretry;authretry_lastfm]
+    $logger[Error;Giving up after 3 attempts - lastfm]
+    $return
+    ]
+    ;
+    $deleteCache[pornamecachingretry;authretry_lastfm]
+    ]
+    ]
     $return
     `
 } satisfies IForgeFunction;

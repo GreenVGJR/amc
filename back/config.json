@@ -34,7 +34,8 @@
     "cacheTrackYT": false,
 
     "disable_YT": false,
-    "default_userAgent_desktop": "Mozilla/5.0 (X11; Linux x86_64; rv:160.0) Gecko/20100101 Firefox/160.0",
-    "default_userAgent_mobile": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/160.0.0.0 Mobile/15E148 Safari/604.1",
+    "default_userAgent_desktop": "Mozilla/5.0 (X11; Linux x86_64; rv:164.0) Gecko/20100101 Firefox/164.0",
+    "default_userAgent_mobile": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/164.0.0.0 Mobile/15E148 Safari/604.1",
+    "bgUserAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/164.0.0.0 Mobile Safari/537.36",
     "default_userAgent_bot": "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)"
 }

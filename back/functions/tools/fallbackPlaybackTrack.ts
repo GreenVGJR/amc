@@ -486,6 +486,9 @@ export default {
     $if[$env[a;results;video]!=;
     $jsonLoad[b;$env[a;results;video;variants]]
     ;
+    $if[$env[a;results;mediaDetails;0;video_info;variants]!=;
+    $jsonLoad[b;$env[a;results;mediaDetails;0;video_info;variants]]
+    ;
     $if[$env[a;results;entities;card_legacy;0;value;string_value]!=;
     $jsonLoad[b1;$env[a;results;entities;card_legacy;0;value;string_value]]
     $jsonLoad[b1;$env[b1;mediaDetails]]
@@ -493,7 +496,7 @@ export default {
     $jsonLoad[b;$env[b1;0;1;video;variants]]
     ;
     $jsonLoad[b;$env[a;results;quoted_tweet;video;variants]]
-    ]]
+    ]]]
     $let[finalurl;$default[$env[b;$sub[$arrayLength[b];1];src];$env[b;$sub[$arrayLength[b];1];url]]]
     $if[$or[$get[finalurl]==null;$get[finalurl]==;$get[finalurl]==undefined];$return[$let[finalurl;bot|Content is not available]]]
     ]

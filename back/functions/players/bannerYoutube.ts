@@ -4,7 +4,7 @@ export default {
     params: [{
         name: "trackLVMTL",
         required: true
-    }, 
+    },
     {
         name: "trackLVUTL",
         required: true
@@ -24,7 +24,7 @@ export default {
     $let[rtrytbn_attempt;0]
     $jsonLoad[findindexch;{}]
     $localFunction[rtrytbn;
-    $if[$get[rtrytbn_attempt]>=3;$return]
+    $if[$get[rtrytbn_attempt]>=15;$return]
     $letSum[rtrytbn_attempt;1]
     $jsonLoad[findindexch;$callFunction[getYoutubeChannel;$env[trackLVMTL]]]
     $if[$env[findindexch;0;channelId]==;$callLocalFunction[rtrytbn]]
