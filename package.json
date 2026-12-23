@@ -14,13 +14,13 @@
     "@tryforge/forgescript": "^2.8.0",
     "bgutils-js": "^4.0.3",
     "discord-player": "^7.2.0",
-    "discord-player-applemusic": "^1.0.3",
-    "discord-player-soundcloud": "^1.1.1",
+    "discord-player-applemusic": "^1.0.5",
+    "discord-player-soundcloud": "^1.1.2",
     "discord-player-spotify": "^1.1.10",
     "dotenv": "^18.0.10",
     "entities": "^9.0.0",
     "forgeH2": "github:GreenVGJR/ForgeH2#main",
-    "jsdom": "31.0.1",
+    "jsdom": "31.3.0",
     "lmdb": "^3.5.12",
     "mediaplex": "^1.0.0",
     "youtubei.js": "^18.3.0"
@@ -29,7 +29,7 @@
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.12",
     "patch-package": "^8.0.1",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "allowScripts": {
     "github:nationdex/edge": true,

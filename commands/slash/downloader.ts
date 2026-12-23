@@ -185,7 +185,7 @@ $let[getcdn;$callFunction[fallbackPlaybackTrack;$get[url];$if[$env[musictype;typ
 $let[s-fetch;true]
 ]
 $if[$get[s-fetch]==false;
-$if[$get[as_attachment]!=true;$defer;$callLocalFunction[runcodessync;Fetching;none;false]]
+$if[$get[as_attachment]!=true;$if[$env[musictype;type]==twitter;$interactionReply[-# Just a moment while solving challenges.];$defer];$callLocalFunction[runcodessync;Fetching;$if[$env[musictype;type]==twitter;Solving challenges;none];false]]
 ]
 $loop[-1;
 $if[$get[s-fetch]!=false;$break]
@@ -352,7 +352,7 @@ $return[3|attachment]
 $localFunction[vnmlcodes;
 $if[$env[src]==chain;
 ;
-$if[$get[as_attachment]!=true;$defer;$callLocalFunction[runcodessync;Downloading;Unknown;true]]
+$if[$get[as_attachment]!=true;$if[$env[musictype;type]==twitter;$interactionReply[-# Just a moment while solving challenges.];$defer];$callLocalFunction[runcodessync;Downloading;Unknown;true]]
 ]
 $let[checkcdn_headers;{
 "Accept": "*/*",

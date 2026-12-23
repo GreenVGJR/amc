@@ -361,13 +361,38 @@ export default {
     $let[results;{"status":null,"results":$if[$env[a;trackinfo]==;null;$env[a;trackinfo;0]]}]
     ]
     $if[$env[filterid;type]==twitter;
+    $let[twitterid;$env[filterid;id]]
+    $let[twittersignedurl;$djsEval[(async()=>{
+    const {JSDOM}=require('jsdom')\\;
+    let captured=''\\;
+    try{
+    const dom=await JSDOM.fromURL('https://platform.x.com/embed/Tweet.html?id='+ctx.getKeyword("twitterid")+'&dnt=false&embedId=twitter-widget-0',{resources:'usable',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(window){
+    const OrigXHR=window.XMLHttpRequest\\;
+    window.XMLHttpRequest=function(){
+    const xhr=new OrigXHR()\\;
+    const origOpen=xhr.open.bind(xhr)\\;
+    xhr.open=function(m,u){
+    if(String(u).indexOf('tweet-result')>=0&&!captured) captured=String(u)\\;
+    return origOpen(m,u)\\;
+    }\\;
+    return xhr\\;
+    }\\;
+    }})\\;
+    for(let i=0;i<150&&!captured;i++){await new Promise(r=>setTimeout(r,100))\\;}
+    try{dom.window.close()\\;}catch(e){}
+    }catch(e){}
+    return captured\\;
+    })()]]
+    $if[$get[twittersignedurl]==;$return[{"status":null,"results":{"error":"Item not found"}}]]
     $httpAddHeader[Accept-Encoding;gzip, br]
     $httpAddHeader[Accept-Language;en]
     $httpAddHeader[Accept;*/*]
     $httpAddHeader[Sec-Fetch-Dest;iframe]
     $httpAddHeader[Sec-Fetch-Site;none]
     $httpAddHeader[User-Agent;$get[agent]]
-    $!httpRequest[https://cdn.syndication.twimg.com/tweet-result?id=$env[filterid;id]&lang=en&token=abc;GET]
+    $httpAddHeader[Origin;https://platform.x.com]
+    $httpAddHeader[Referer;https://platform.x.com/embed/Tweet.html?id=$get[twitterid]]
+    $!httpRequest[$get[twittersignedurl]&_=$randomString[16];GET]
     $if[$typeof[$httpResult]==string;$return[{"status":null,"results":{"error":"Item not found"}}]]
     $jsonLoad[thers;$httpResult]
     $if[$env[thers;tombstone;text;text]!=;$return[{"status":null,"results":{"error":"$env[thers;tombstone;text;text]"}}]]
