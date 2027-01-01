@@ -80,6 +80,8 @@ export default {
     $let[translateTextLang-c;$env[checklang;0;0]]
     $let[translateTextLang-n;$env[checklang;0;1]]
     ]
+    $let[lyrictitle;$decodeURI[$env[result;results;autocomplete]]]
+    $if[$or[$startsWith[$get[lyrictitle];<];$charCount[$get[lyrictitle]]>253];$let[lyrictitle;$option[song_name]]]
     $interactionReply[
     $if[$option[lyric_file]==true;
     $let[filename;$replaceRegex[$env[result;results;autocomplete];\\[^A-Za-z0-9_-\\];g;_]_-_Lyrics.$if[$option[line_synced]==true;lrc;txt]]
@@ -92,7 +94,7 @@ export default {
     $addSeparator[Small;true]
     ]
     $addSection[
-    $addTextDisplay[- $get[latencyrs]ms | $toTitleCase[$env[result;results;provider]]\n»   $bold[$hyperlink[$decodeURI[$env[result;results;autocomplete]];$env[result;results;url]]]$if[$and[$option[translate]!=;$get[translateTextLang-c]!=];\n»   $bold[Translated to:] $get[translateTextLang-n] ($get[prsl]%)]]
+    $addTextDisplay[- $get[latencyrs]ms | $toTitleCase[$env[result;results;provider]]\n»   $bold[$hyperlink[$cropText[$get[lyrictitle];0;253;...];$env[result;results;url]]]$if[$and[$option[translate]!=;$get[translateTextLang-c]!=];\n»   $bold[Translated to:] $get[translateTextLang-n] ($get[prsl]%)]]
     $addThumbnail[$env[result;results;thumbnail]]
     ]
     $addSeparator[Small;true]

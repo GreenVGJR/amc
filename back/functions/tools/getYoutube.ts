@@ -38,13 +38,13 @@ export default [{
     $httpAddHeader[Content-Type;application/json]
     $httpAddHeader[Accept-Language;en]
     $httpAddHeader[Cookie;$getCache[initclientmusic;authmusic_youtube_tempcookies]]
-    $!httpRequest[https://m.youtube.com/youtubei/v1/search?prettyPrint=false&fields=contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.videoRenderer(videoId,detailedMetadataSnippets,title(runs/text),lengthText(simpleText));POST;res]
+    $!httpRequest[https://m.youtube.com/youtubei/v1/search?prettyPrint=false&fields=contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.videoRenderer(videoId,detailedMetadataSnippets,title(runs/text),untranslatedTitle(runs/text),lengthText(simpleText));POST;res]
     $jsonLoad[res;$env[res]]
     $jsonLoad[dofetch;$env[res;contents;twoColumnSearchResultsRenderer;primaryContents;sectionListRenderer;contents;0;itemSectionRenderer;contents]]
     $arrayForEach[dofetch;getfetch;
     $if[$and[$env[getfetch;videoRenderer;videoId]!=;$startsWith[$env[getfetch;videoRenderer;detailedMetadataSnippets;0;snippetText;runs;0;text];Provided to YouTube by]];
     $jsonLoad[tempres;{}]
-    $!jsonSet[tempres;title;$env[getfetch;videoRenderer;title;runs;0;text]]
+    $!jsonSet[tempres;title;$default[$env[getfetch;videoRenderer;untranslatedTitle;runs;0;text];$env[getfetch;videoRenderer;title;runs;0;text]]]
     $!jsonSet[tempres;duration;"$round[$divide[$unparseDigital[$env[getfetch;videoRenderer;lengthText;simpleText]];1000];0]"]
     $!jsonSet[tempres;thumbnail;https://i.ytimg.com/vi/$env[getfetch;videoRenderer;videoId]/maxres1.jpg]
     $!jsonSet[tempres;url;https://music.youtube.com/watch?v=$env[getfetch;videoRenderer;videoId]]
@@ -84,7 +84,41 @@ export default [{
     $let[agent;$if[$or[$env[userAgent]==null;$env[userAgent]==];$callFunction[configMusic;default_userAgent_desktop];$env[userAgent]]]
     $arrayLoad[results]
     $try[
+    $localFunction[runparse;
+    $arrayForEach[dofetch;getfetch;
+    $if[$env[getfetch;videoRenderer]!=;
+    $jsonLoad[tempres;{}]
+    $!jsonSet[tempres;title;$default[$env[getfetch;videoRenderer;untranslatedTitle;runs;0;text];$env[getfetch;videoRenderer;title;runs;0;text]]]
+    $!jsonSet[tempres;duration;"$round[$divide[$unparseDigital[$env[getfetch;videoRenderer;lengthText;simpleText]];1000];0]"]
+    $!jsonSet[tempres;thumbnail;$default[$env[getfetch;videoRenderer;richThumbnail;movingThumbnailRenderer/movingThumbnailDetails/thumbnails;0;url];https://i.ytimg.com/vi_webp/$env[getfetch;videoRenderer;videoId]/oardefault.webp]]
+    $!jsonSet[tempres;url;https://youtube.com/shorts/$env[getfetch;videoRenderer;videoId]]
+    $arrayPushJSON[results;$env[tempres]]]
+    $if[$env[getfetch;lockupViewModel;contentType]==LOCKUP_CONTENT_TYPE_SHORT;
+    $jsonLoad[tempres;{}]
+    $!jsonSet[tempres;title;$env[getfetch;lockupViewModel;metadata;lockupMetadataViewModel;title;content]]
+    $!jsonSet[tempres;duration;"$if[$env[getfetch;lockupViewModel;contentImage;thumbnailViewModel;overlays]==;-1;$round[$divide[$unparseDigital[$env[getfetch;lockupViewModel;contentImage;thumbnailViewModel;overlays;0;thumbnailBottomOverlayViewModel;badges;0;thumbnailBadgeViewModel;text]];1000];0]]"]
+    $!jsonSet[tempres;thumbnail;$if[$env[getfetch;lockupViewModel;contentImage;thumbnailViewModel;overlays]!=;https://i.ytimg.com/vi_webp/$env[getfetch;lockupViewModel;contentId]/oardefault.webp;$advancedTextSplit[$env[getfetch;lockupViewModel;contentImage;thumbnailViewModel;image;sources;0;url];=;0]=s0]]
+    $!jsonSet[tempres;url;https://youtube.com/shorts/$env[getfetch;lockupViewModel;contentId]]
+    $arrayPushJSON[results;$env[tempres]]
+    ]
+    $if[$env[getfetch;gridShelfViewModel]!=;
+    $jsonLoad[griditems;$env[getfetch;gridShelfViewModel;contents]]
+    $arrayForEach[griditems;griditem;
+    $if[$env[griditem;shortsLockupViewModel;onTap;innertubeCommand;reelWatchEndpoint;videoId]!=;
+    $jsonLoad[tempres;{}]
+    $!jsonSet[tempres;title;$env[griditem;shortsLockupViewModel;overlayMetadata;primaryText;content]]
+    $!jsonSet[tempres;duration;0]
+    $!jsonSet[tempres;thumbnail;https://i.ytimg.com/vi_webp/$env[griditem;shortsLockupViewModel;onTap;innertubeCommand;reelWatchEndpoint;videoId]/oardefault.webp]
+    $!jsonSet[tempres;url;https://youtube.com/shorts/$env[griditem;shortsLockupViewModel;onTap;innertubeCommand;reelWatchEndpoint;videoId]]
+    $arrayPushJSON[results;$env[tempres]]
+    ]
+    ]
+    ]
+    ]
+    ]
+    $localFunction[runsearch;
     $jsonLoad[inputhttpquery;{"context":{"client":{"clientName":1,"clientVersion":"2.20261231","hl":"en","gl":"US"}},"attestationRequest":{"omitBotguardData":false}}]
+    $if[$get[sortparams]!=;$!jsonSet[inputhttpquery;params;$get[sortparams]]]
     $!jsonSet[inputhttpquery;query;$env[query]]
     $httpSetBody[$jsonStringify[inputhttpquery]]
     $httpAddHeader[User-Agent;$get[agent]]
@@ -93,13 +127,11 @@ export default [{
     $httpAddHeader[Accept-Language;en]
     $httpAddHeader[Cookie;$getCache[initclientmusic;authmusic_youtube_tempcookies]]
     $httpSetContentType[Text]
-    $!httpRequest[https://m.youtube.com/youtubei/v1/search?prettyPrint=false&fields=contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.videoRenderer(videoId,title(runs/text),richThumbnail(movingThumbnailRenderer/movingThumbnailDetails/thumbnails/url),lengthText(simpleText),navigationEndpoint(commandMetadata/webCommandMetadata(webPageType))),header.searchHeaderRenderer.chipBar.chipCloudRenderer.chips.chipCloudChipRenderer(text,navigationEndpoint/continuationCommand/token);POST]
+    $!httpRequest[https://m.youtube.com/youtubei/v1/search?prettyPrint=false&fields=contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.videoRenderer(videoId,title(runs/text),untranslatedTitle(runs/text),richThumbnail(movingThumbnailRenderer/movingThumbnailDetails/thumbnails/url),lengthText(simpleText),navigationEndpoint(commandMetadata/webCommandMetadata(webPageType)),thumbnailOverlays(thumbnailOverlayTimeStatusRenderer(icon/iconType))),header.searchHeaderRenderer.chipBar.chipCloudRenderer.chips.chipCloudChipRenderer(text,navigationEndpoint/continuationCommand/token);POST]
     $let[tokens;$advancedTextSplit[$httpResult;"Shorts";1;"token":";1;";0]]
     $jsonLoad[res;$httpResult]
-    $if[$get[tokens]==;
-    $jsonLoad[dofetch;$env[res;contents;twoColumnSearchResultsRenderer;primaryContents;sectionListRenderer;contents;0;itemSectionRenderer;contents]]
-    $arrayMap[dofetch;docatch;$if[$env[docatch;videoRenderer;navigationEndpoint;commandMetadata;webCommandMetadata;webPageType]==WEB_PAGE_TYPE_SHORTS;$return[$env[docatch]]];dofetch]
-    ;
+    $jsonLoad[resfirst;$httpResult]
+    $if[$get[tokens]!=;
     $httpSetBody[{"continuation": "$get[tokens]","context":{"client":{"clientName":1,"clientVersion":"2.20261231","hl":"en","gl":"US"}},"attestationRequest":{"omitBotguardData":false}}]
     $httpAddHeader[User-Agent;$get[agent]]
     $httpAddHeader[Accept-Encoding;gzip, br]
@@ -107,19 +139,39 @@ export default [{
     $httpAddHeader[Accept-Language;en]
     $httpAddHeader[Cookie;$getCache[initclientmusic;authmusic_youtube_tempcookies]]
     $httpSetContentType[Text]
-    $!httpRequest[https://m.youtube.com/youtubei/v1/search?prettyPrint=false&fields=onResponseReceivedCommands.reloadContinuationItemsCommand.continuationItems.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.videoRenderer(videoId,title(runs/text),richThumbnail(movingThumbnailRenderer/movingThumbnailDetails/thumbnails/url),lengthText(simpleText));POST;res]
+    $!httpRequest[https://m.youtube.com/youtubei/v1/search?prettyPrint=false&fields=onResponseReceivedCommands.reloadContinuationItemsCommand.continuationItems.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.gridShelfViewModel/contents/shortsLockupViewModel/onTap/innertubeCommand/reelWatchEndpoint/videoId,onResponseReceivedCommands.reloadContinuationItemsCommand.continuationItems.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.gridShelfViewModel/contents/shortsLockupViewModel/overlayMetadata/primaryText/content,onResponseReceivedCommands.reloadContinuationItemsCommand.continuationItems.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.lockupViewModel/contentId,onResponseReceivedCommands.reloadContinuationItemsCommand.continuationItems.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.lockupViewModel/contentType,onResponseReceivedCommands.reloadContinuationItemsCommand.continuationItems.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.lockupViewModel/metadata/lockupMetadataViewModel/title/content,onResponseReceivedCommands.reloadContinuationItemsCommand.continuationItems.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.lockupViewModel/contentImage/thumbnailViewModel/overlays/thumbnailBottomOverlayViewModel/badges/thumbnailBadgeViewModel/text,onResponseReceivedCommands.reloadContinuationItemsCommand.continuationItems.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.lockupViewModel/contentImage/thumbnailViewModel/image/sources/url,onResponseReceivedCommands.reloadContinuationItemsCommand.continuationItems.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.videoRenderer/videoId,onResponseReceivedCommands.reloadContinuationItemsCommand.continuationItems.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.videoRenderer/title/runs/text,onResponseReceivedCommands.reloadContinuationItemsCommand.continuationItems.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.videoRenderer/richThumbnail/movingThumbnailRenderer/movingThumbnailDetails/thumbnails/url,onResponseReceivedCommands.reloadContinuationItemsCommand.continuationItems.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.videoRenderer/lengthText/simpleText,onResponseReceivedCommands.reloadContinuationItemsCommand.continuationItems.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.videoRenderer/untranslatedTitle/runs/text;POST;res]
     $jsonLoad[res;$env[res]]
-    $jsonLoad[dofetch;$env[res;onResponseReceivedCommands;0;reloadContinuationItemsCommand;continuationItems;0;twoColumnSearchResultsRenderer;primaryContents;sectionListRenderer;contents;0;itemSectionRenderer;contents]]
+    $jsonLoad[secs;$env[res;onResponseReceivedCommands;0;reloadContinuationItemsCommand;continuationItems;0;twoColumnSearchResultsRenderer;primaryContents;sectionListRenderer;contents]]
+    $arrayLoad[dofetch]
+    $arrayForEach[secs;sec;
+    $if[$env[sec;itemSectionRenderer;contents]!=;
+    $jsonLoad[secitems;$env[sec;itemSectionRenderer;contents]]
+    $arrayForEach[secitems;contitem;
+    $arrayPushJSON[dofetch;$env[contitem]]
     ]
-    $arrayForEach[dofetch;getfetch;
-    $if[$env[getfetch;videoRenderer]!=;
-    $jsonLoad[tempres;{}]
-    $!jsonSet[tempres;title;$env[getfetch;videoRenderer;title;runs;0;text]]
-    $!jsonSet[tempres;duration;"$round[$divide[$unparseDigital[$env[getfetch;videoRenderer;lengthText;simpleText]];1000];0]"]
-    $!jsonSet[tempres;thumbnail;$default[$env[getfetch;videoRenderer;richThumbnail;movingThumbnailRenderer;movingThumbnailDetails;thumbnails;0;url];https://i.ytimg.com/vi_webp/$env[getfetch;videoRenderer;videoId]/oardefault.webp]]
-    $!jsonSet[tempres;url;https://youtube.com/shorts/$env[getfetch;videoRenderer;videoId]]
-    $arrayPushJSON[results;$env[tempres]]]
-    ]]
+    ]
+    ]
+    $callLocalFunction[runparse;]
+    ]
+    $if[$arrayLength[results]==0;
+    $jsonLoad[secs;$env[resfirst;contents;twoColumnSearchResultsRenderer;primaryContents;sectionListRenderer;contents]]
+    $arrayLoad[dofetch]
+    $arrayForEach[secs;sec;
+    $if[$env[sec;itemSectionRenderer;contents]!=;
+    $jsonLoad[secitems;$env[sec;itemSectionRenderer;contents]]
+    $arrayForEach[secitems;contitem;
+    $arrayPushJSON[dofetch;$env[contitem]]
+    ]
+    ]
+    ]
+    $arrayMap[dofetch;docatch;$if[$or[$env[docatch;videoRenderer;navigationEndpoint;commandMetadata;webCommandMetadata;webPageType]==WEB_PAGE_TYPE_SHORTS;$env[docatch;videoRenderer;thumbnailOverlays;0;thumbnailOverlayTimeStatusRenderer;icon;iconType]==YOUTUBE_SHORTS_FILL_NO_TRIANGLE_RED_16;$env[docatch;lockupViewModel;contentType]==LOCKUP_CONTENT_TYPE_SHORT];$return[$env[docatch]]];dofetch]
+    $callLocalFunction[runparse;]
+    ]
+    ]
+    $let[sortparams;]
+    $callLocalFunction[runsearch;]
+    $if[$arrayLength[results]==0;$let[sortparams;CAM%3D]$callLocalFunction[runsearch;]]
+    ]
     $return[{"ping":"$httpPing", "results":$env[results]}]
     `
 },
@@ -139,7 +191,9 @@ export default [{
     $let[agent;$if[$or[$env[userAgent]==null;$env[userAgent]==];$callFunction[configMusic;default_userAgent_desktop];$env[userAgent]]]
     $arrayLoad[results]
     $try[
+    $localFunction[runsearch;
     $jsonLoad[inputhttpquery;{"context":{"client":{"clientName":1,"clientVersion":"2.20261231","hl":"en","gl":"US"}},"attestationRequest":{"omitBotguardData":false}}]
+    $if[$get[sortparams]!=;$!jsonSet[inputhttpquery;params;$get[sortparams]]]
     $!jsonSet[inputhttpquery;query;$env[query]]
     $httpSetBody[$jsonStringify[inputhttpquery]]
     $httpSetContentType[Text]
@@ -148,19 +202,24 @@ export default [{
     $httpAddHeader[Content-Type;application/json]
     $httpAddHeader[Accept-Language;en]
     $httpAddHeader[Cookie;$getCache[initclientmusic;authmusic_youtube_tempcookies]]
-    $!httpRequest[https://m.youtube.com/youtubei/v1/search?prettyPrint=false&fields=contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.videoRenderer(videoId,detailedMetadataSnippets,title(runs/text),richThumbnail(movingThumbnailRenderer/movingThumbnailDetails/thumbnails/url),lengthText(simpleText));POST;res]
+    $!httpRequest[https://m.youtube.com/youtubei/v1/search?prettyPrint=false&fields=contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.videoRenderer(videoId,detailedMetadataSnippets,title(runs/text),untranslatedTitle(runs/text),richThumbnail(movingThumbnailRenderer/movingThumbnailDetails/thumbnails/url),lengthText(simpleText));POST;res]
     $jsonLoad[res;$env[res]]
     $jsonLoad[findindexres;$env[res;contents;twoColumnSearchResultsRenderer;primaryContents;sectionListRenderer;contents]]
     $jsonLoad[dofetch;$env[res;contents;twoColumnSearchResultsRenderer;primaryContents;sectionListRenderer;contents;$arrayFindIndex[findindexres;lookindexres;$checkCondition[$env[lookindexres;itemSectionRenderer]!=]];itemSectionRenderer;contents]]
     $arrayForEach[dofetch;getfetch;
     $if[$env[getfetch;videoRenderer;videoId]!=;
     $jsonLoad[tempres;{}]
-    $!jsonSet[tempres;title;$env[getfetch;videoRenderer;title;runs;0;text]]
+    $!jsonSet[tempres;title;$default[$env[getfetch;videoRenderer;untranslatedTitle;runs;0;text];$env[getfetch;videoRenderer;title;runs;0;text]]]
     $!jsonSet[tempres;duration;"$round[$divide[$unparseDigital[$env[getfetch;videoRenderer;lengthText;simpleText]];1000];0]"]
     $!jsonSet[tempres;thumbnail;$default[$env[getfetch;videoRenderer;richThumbnail;movingThumbnailRenderer;movingThumbnailDetails;thumbnails;0;url];https://i.ytimg.com/vi_webp/$env[getfetch;videoRenderer;videoId]/hq720.webp]]
     $!jsonSet[tempres;url;https://youtube.com/watch?v=$env[getfetch;videoRenderer;videoId]]
     $arrayPushJSON[results;$env[tempres]]]
-    ]]
+    ]
+    ]
+    $let[sortparams;]
+    $callLocalFunction[runsearch;]
+    $if[$arrayLength[results]==0;$let[sortparams;CAM%3D]$callLocalFunction[runsearch;]]
+    ]
     $return[{"ping":"$httpPing", "results":$env[results]}]
     `
 },
@@ -180,7 +239,9 @@ export default [{
     $let[agent;$if[$or[$env[userAgent]==null;$env[userAgent]==];$callFunction[configMusic;default_userAgent_desktop];$env[userAgent]]]
     $arrayLoad[results]
     $try[
+    $localFunction[runsearch;
     $jsonLoad[inputhttpquery;{"context":{"client":{"clientName":7,"clientVersion":"7.20261231","visitorData":"$getCache[initclientmusic;authmusic_youtube_visitor]","hl":"en","gl":"US"}},"attestationRequest":{"omitBotguardData":false}}]
+    $if[$get[sortparams]!=;$!jsonSet[inputhttpquery;params;$get[sortparams]]]
     $!jsonSet[inputhttpquery;query;$env[query]]
     $!jsonSet[inputhttpquery;isPrefetch;true]
     $!jsonSet[inputhttpquery;isZeroPrefixQuery;false]
@@ -215,6 +276,11 @@ export default [{
     $!jsonSet[tempres;url;https://youtube.com/watch?v=$env[getfetch;tileRenderer;onLongPressCommand;showMenuCommand;contentId]]
     $arrayPushJSON[results;$env[tempres]]]
     ]]]
+    ]
+    $let[sortparams;]
+    $callLocalFunction[runsearch;]
+    $if[$arrayLength[results]==0;$let[sortparams;CAM%3D]$callLocalFunction[runsearch;]]
+    ]
     $return[{"ping":"$httpPing","results":$env[results]}]
     `
 },

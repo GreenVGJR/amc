@@ -90,7 +90,11 @@ async function parseJsonGuarded(res, label) {
 }
 
 async function fetchJsonGuarded(url, options, label) {
-	return parseJsonGuarded(await fetch(url, options), label);
+	const opts: any = options || {};
+	if (!opts.signal) {
+		try { opts.signal = AbortSignal.timeout(30000); } catch {}
+	}
+	return parseJsonGuarded(await fetch(url, opts), label);
 }
 
 function refreshYtAuth() {
@@ -154,7 +158,7 @@ const generateVisitor = async () => {
 			if (ytcookies || tempytcookies) {
 				headers.Cookie = ytcookies || tempytcookies;
 			}
-			const res = await fetch(url, { method: "GET", headers });
+			const res = await fetch(url, { method: "GET", headers, signal: AbortSignal.timeout(30000) });
 			ytcookiesapi = ytcookies || normalizeCookies(res.headers.getSetCookie());
 			const raw = await res.text();
 			const jsonPart = raw.split("\n")[2];
@@ -250,7 +254,7 @@ async function fetchEmbeddedContext(videoId) {
 				Referer: embedUrl,
 			};
 			if (ytcookies || tempytcookies) headers.Cookie = ytcookies || tempytcookies;
-			const res = await fetch(url, { method: "GET", headers });
+			const res = await fetch(url, { method: "GET", headers, signal: AbortSignal.timeout(30000) });
 			const html = await res.text();
 			const ytcfg = extractYtcfg(html);
 			const thirdParty = ytcfg?.INNERTUBE_CONTEXT?.thirdParty || null;
@@ -322,6 +326,39 @@ async function decipherYoutubeUrl(url) {
 	return processedUrl;
 }
 
+const BUFFER_CACHE_SINGLE_LIMIT = 1024 * 1024 * 10;
+const BUFFER_CACHE_TOTAL_LIMIT = 1024 * 1024 * 100;
+const BUFFER_CACHE_TTL = 3600000;
+const bufferCache = new Map<string, { buffer: Buffer; ref: number; bytes: number }>();
+
+function getBufferCache(videoId: string, ext: string): Buffer | null {
+	const key = `${videoId}.${ext}`;
+	const entry = bufferCache.get(key);
+	if (!entry) return null;
+	if (entry.ref <= Date.now()) {
+		bufferCache.delete(key);
+		return null;
+	}
+	return entry.buffer;
+}
+
+function storeBufferCache(videoId: string, ext: string, buffer: Buffer) {
+	const now = Date.now();
+	for (const [k, v] of bufferCache) {
+		if (v.ref <= now) bufferCache.delete(k);
+	}
+	const key = `${videoId}.${ext}`;
+	bufferCache.delete(key);
+	bufferCache.set(key, { buffer, ref: now + BUFFER_CACHE_TTL, bytes: buffer.length });
+	let total = 0;
+	for (const v of bufferCache.values()) total += v.bytes;
+	while (total > BUFFER_CACHE_TOTAL_LIMIT && bufferCache.size > 0) {
+		const oldestKey = bufferCache.keys().next().value as string;
+		total -= bufferCache.get(oldestKey)!.bytes;
+		bufferCache.delete(oldestKey);
+	}
+}
+
 function createChunkedStream(url, totalSize, videoId, ext) {
 	let start = 0;
 	const chunkSize = 1024 * 1024 * 10;
@@ -330,6 +367,10 @@ function createChunkedStream(url, totalSize, videoId, ext) {
 	let abortControllers = [];
 	let isReading = false;
 	let isSuccess = false;
+	const cachedBuffer = getBufferCache(videoId, ext);
+	if (cachedBuffer) return Readable.from([cachedBuffer]);
+	let bufferedParts: Buffer[] | null = totalSize > 0 && totalSize <= BUFFER_CACHE_SINGLE_LIMIT ? [] : null;
+	let bufferedBytes = 0;
 
 	const tempFilePath = path.join(cacheDir, `${videoId}.${Date.now()}.${randomBytes(4).toString("hex")}.temp`);
 	const finalFilePath = path.join(cacheDir, `${videoId}.${ext}`);
@@ -450,6 +491,11 @@ function createChunkedStream(url, totalSize, videoId, ext) {
 					const { buffer, isLast, end } = result.value;
 
 					this.push(buffer);
+					if (bufferedParts) {
+						bufferedParts.push(buffer);
+						bufferedBytes += buffer.length;
+						if (bufferedBytes > BUFFER_CACHE_SINGLE_LIMIT) bufferedParts = null;
+					}
 					if (writeStream && !writeErrorOccurred) {
 						writeStream.write(buffer);
 					}
@@ -457,6 +503,7 @@ function createChunkedStream(url, totalSize, videoId, ext) {
 					if (isLast) {
 						isEnded = true;
 						isSuccess = true;
+						if (bufferedParts) storeBufferCache(videoId, ext, Buffer.concat(bufferedParts));
 						if (writeStream) {
 							writeStream.end(() => {
 								if (!writeErrorOccurred) {
@@ -980,6 +1027,7 @@ export async function fetchYoutubePlaylist(playlistId: string) {
 			const res = await fetchYoutubeWithRetry(() =>
 				fetch("https://m.youtube.com/youtubei/v1/browse?prettyPrint=false", {
 					method: "POST",
+					signal: AbortSignal.timeout(30000),
 					headers: {
 						"Accept-Language": "en",
 						"Content-Type": "application/json",
@@ -1057,6 +1105,7 @@ export async function searchYoutube(query: string, limit = 10) {
 		const res = await fetchYoutubeWithRetry(() =>
 			fetch("https://m.youtube.com/youtubei/v1/search?prettyPrint=false", {
 				method: "POST",
+				signal: AbortSignal.timeout(30000),
 				headers: {
 					"Accept-Language": "en-US",
 					"Content-Type": "application/json",
@@ -1112,6 +1161,94 @@ export async function searchYoutube(query: string, limit = 10) {
 				if (results.length >= limit) return results;
 			}
 		}
+		return results;
+	} catch {
+		return [];
+	}
+}
+
+export async function searchYoutubeMusic(query: string, limit = 10) {
+	if (!query) return [];
+	try {
+		const initial = getYoutubeSession();
+		if (!initial.visitorData || !initial.cookies) await generateVisitor();
+		const getCookies = () => getYoutubeSession().cookies;
+		const musicClient: any = (ytClients as any)?.["WEB_MUSIC"] || {};
+		const res = await fetchYoutubeWithRetry(() =>
+			fetch("https://music.youtube.com/youtubei/v1/search?prettyPrint=false&alt=json", {
+				method: "POST",
+				signal: AbortSignal.timeout(30000),
+				headers: {
+					"Accept-Language": "en-US",
+					"Content-Type": "application/json",
+					"User-Agent": APIuserAgent,
+					"X-Goog-Visitor-Id": getYoutubeSession().visitorData || vt || "",
+					Origin: "https://music.youtube.com",
+					...(getCookies() ? { Cookie: getCookies() } : {}),
+				},
+				body: JSON.stringify({
+					context: {
+						client: {
+							clientName: musicClient.clientName ?? 67,
+							clientVersion: musicClient.clientVersion ?? "1.20260904",
+							hl: "en",
+							gl: "US",
+							visitorData: getYoutubeSession().visitorData || vt,
+							clientFormFactor: "UNKNOWN_FORM_FACTOR",
+						},
+					},
+					query,
+					params: "EgWKAQIIAw%3D%3D",
+				}),
+			}),
+		);
+		const json = await res.json().catch(() => null);
+
+		const newVt = json?.responseContext?.visitorData;
+		if (newVt) {
+			vt = newVt;
+			actuallk.visitorData = newVt;
+			setVisitorData(newVt);
+			setCachedVisitor(newVt);
+		}
+
+		const results: { id: string; title: string; author: string; duration: string; thumbnail: string; live: boolean }[] = [];
+		const seen = new Set<string>();
+		const findVideoId = (node: any, depth: number): string | null => {
+			if (!node || typeof node !== "object" || depth > 8) return null;
+			if (node.watchEndpoint?.videoId) return node.watchEndpoint.videoId;
+			for (const v of Object.values(node)) {
+				const found = findVideoId(v, depth + 1);
+				if (found) return found;
+			}
+			return null;
+		};
+		const walk = (node: any): void => {
+			if (!node || typeof node !== "object" || results.length >= limit) return;
+			for (const [key, value] of Object.entries(node)) {
+				if (key === "musicResponsiveListItemRenderer" && value && typeof value === "object") {
+					const item: any = value;
+					const videoId = findVideoId(item, 0);
+					if (videoId && !seen.has(videoId)) {
+						seen.add(videoId);
+						const cols = (item.flexColumns || []).map((f: any) =>
+							(f?.musicResponsiveListItemFlexColumnRenderer?.text?.runs || []).map((r: any) => r.text || "").join(""),
+						);
+						const title = cols[0] || videoId;
+						const parts = (cols[1] || "").split("•").map((p: string) => p.trim()).filter(Boolean);
+						const duration = [...parts].reverse().find((p: string) => /^\d{1,3}:\d{2}(:\d{2})?$/.test(p)) || "";
+						const author = parts.find((p: string) => p !== duration && !["Song", "Video", "Single", "EP", "Album"].includes(p)) || "";
+						const thumbnail =
+							item.thumbnailRenderer?.musicThumbnailRenderer?.thumbnail?.thumbnails?.at(-1)?.url ||
+							`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+						results.push({ id: videoId, title, author, duration, thumbnail, live: !duration });
+					}
+				} else {
+					walk(value);
+				}
+			}
+		};
+		walk(json);
 		return results;
 	} catch {
 		return [];

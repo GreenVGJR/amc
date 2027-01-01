@@ -233,7 +233,7 @@ export default {
     $let[http_2;$httpRequest[https://lrclib.net/api/search?q=$env[query];GET;ges1]]
     $jsonLoad[ges1;$env[ges1]]
     $onlyIf[$and[$env[line]==true;$or[$env[ges1;0;syncedLyrics]==;$env[ges1;0;syncedLyrics]==null]]!=true;$return[{}]]
-    $if[$env[ges1;0;id]!=;
+    $if[$and[$get[http_2]==200;$env[ges1;0;id]!=];
     $!jsonSet[results;status_1;$get[http_2]]
     $!jsonSet[results;status_2;null]
     $!jsonSet[results;response_time;$sub[$getTimestamp;$get[time]]]
@@ -251,7 +251,7 @@ export default {
     $httpSetContentType[Text]
     $let[http_1;$httpRequest[https://genius.com/api/search/song?&per_page=1&q=$env[query];GET;ges]]
     $jsonLoad[ges;$env[ges]]
-    $if[$env[ges;response;sections;0;hits;0]!=;
+    $if[$and[$get[http_1]==200;$env[ges;response;sections;0;hits;0]!=];
     $let[checkcachelyric;$getCache[initclientmusic;cachelyricsdata-$env[line]-$md5[$env[ges;response;sections;0;hits;0;result;api_path]]]]
     $if[$get[checkcachelyric]!=;
     $let[a2_filtering;$get[checkcachelyric]]

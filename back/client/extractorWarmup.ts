@@ -1,8 +1,8 @@
 import { Logger } from "@tryforge/forgescript";
 import { YoutubeExtractor } from "./youtubeExtractor.ts";
 import { SoundcloudExtractor } from "./soundcloudExtractor.ts";
-import { SpotifyExtractor } from "discord-player-spotify";
-import { AppleMusicExtractor } from "discord-player-applemusic";
+import { SpotifyExtractor } from "./spotifyExtractor.ts";
+import { AppleMusicExtractor } from "./appleMusicExtractor.ts";
 import { AttachmentExtractor } from "@discord-player/extractor";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

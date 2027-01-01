@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 dotenv.config({ quiet: true }); // Load Environment
 import toggles from "./back/config.json" with { type: "json" };
 import { fallbackYTStream, resolveYoutubeMetadata } from "./back/client/youtubeConfig.ts";
+import { preloadQueuedTrack } from "./back/client/preload.ts";
 
 // Main
 import { ForgeClient, LogPriority, Logger } from "@tryforge/forgescript";
@@ -27,6 +28,16 @@ const _origFiltersChainCreate = (FiltersChain.prototype as any).create;
 (FiltersChain.prototype as any).create = function (src: any, presets: any = (this as any).presets) {
     presets = { ...presets, compressor: { ...presets?.compressor, disabled: true } };
     return _origFiltersChainCreate.call(this, src, presets);
+};
+
+// FFmpeg Duplex lacks _read/_write (Node pipeline calls them directly -> ERR_METHOD_NOT_IMPLEMENTED); delegate to stdio, _write callbacks immediately (forwarding to stdin.write deadlocks on shared _writableState).
+import { FFmpeg } from "@discord-player/ffmpeg";
+(FFmpeg.prototype as any)._read = function (this: any, size: number) {
+    return this.process?.stdout?.read(size);
+};
+(FFmpeg.prototype as any)._write = function (this: any, chunk: any, encoding: any, callback: any) {
+    this.process?.stdin?.write(chunk, encoding);
+    callback();
 };
 
 const quorielDb = new QuorielDB({
@@ -56,7 +67,7 @@ const music = new ForgeMusic({
     blockStreamFrom: toggles.disable_YT ? [YoutubeExtractor.identifier] : [],
     connectOptions: {
         disableFallbackStream: true,
-        bufferingTimeout: 250,
+        bufferingTimeout: 1500,
         connectionTimeout: 30000,
         volume: 50,
         leaveOnEmpty: false,
@@ -65,7 +76,9 @@ const music = new ForgeMusic({
         pauseOnEmpty: false,
         onBeforeCreateStream: async (track) => {
             const storedStream = track.raw?.youtubeCreateStream;
-            if (typeof storedStream === "function") {
+            const storedAt = track.raw?.youtubeCreateStreamAt;
+            const storedStale = typeof storedAt === "number" && Date.now() - storedAt > 3600000;
+            if (typeof storedStream === "function" && !storedStale) {
                 try {
                     const stream = await storedStream(track);
                     if (stream) return stream;
@@ -87,6 +100,7 @@ const music = new ForgeMusic({
                 if (metadata.createStream) {
                     if (!track.raw) track.raw = {};
                     track.raw.youtubeCreateStream = metadata.createStream;
+                    track.raw.youtubeCreateStreamAt = Date.now();
                     try {
                         const stream = await metadata.createStream(track);
                         if (stream) return stream;
@@ -134,6 +148,18 @@ const client = new ForgeClient({
 } as any);
 
 warmupExtractors(music.player);
+
+try {
+    const preloadNextFive = (queue: any) => {
+        try {
+            const upcoming = queue?.tracks?.store || [];
+            upcoming.slice(0, 5).forEach((t: any) => preloadQueuedTrack(t, (id: string) => (music as any).player?.extractors?.get?.(id)));
+        } catch {}
+    };
+    (music as any).player?.events?.on?.("audioTrackAdd", preloadNextFive);
+    (music as any).player?.events?.on?.("audioTracksAdd", preloadNextFive);
+    (music as any).player?.events?.on?.("playerStart", preloadNextFive);
+} catch {}
 
 installTypeScriptModuleLoaders();
 

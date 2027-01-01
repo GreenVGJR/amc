@@ -95,9 +95,14 @@ export default {
     $stop
     ]
     $let[loadlyrics;$env[result;results;lyric]]
+    $let[lyrictitle;$decodeURI[$env[result;results;autocomplete]]]
+    $if[$or[$startsWith[$get[lyrictitle];<];$charCount[$get[lyrictitle]]>253];
+    $let[lyrictitle;$trackInfo[title]]
+    $deleteCache[initclientmusic;musicplayer_cache-lyrics-$get[md5urltk]]
+    ]
     $interactionReply[
     $if[$charCount[$get[loadlyrics]]>3000;$attachment[$get[loadlyrics];lyrics-$getTimestamp.txt;true]]
-    $title[$decodeURI[$env[result;results;autocomplete]];$env[result;results;url]]
+    $title[$cropText[$get[lyrictitle];0;253;...];$env[result;results;url]]
     $description[$codeBlock[$cropText[$get[loadlyrics];0;3000;\n\n($callFunction[useCustomMusicMessage;config_errorOverResultLyrics])]]]
     $footer[$toTitleCase[$env[result;results;provider]];$callFunction[useIcon;$env[result;results;provider]]]
     $thumbnail[$env[result;results;thumbnail]]
